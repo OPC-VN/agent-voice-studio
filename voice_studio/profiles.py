@@ -136,21 +136,24 @@ def store_exists():
 
 
 def _stem_in(d, name):
-    """Tên thật (stem) của profile `name` trong thư mục `d`: chính `name` nếu `<name>.wav` mở được, không thì
-    file `.wav` có tên trùng `name` theo NFC. Không thấy ⇒ None."""
+    """Tên thật (stem) của profile `name` trong thư mục `d`: file `.wav` đúng tên `name`, rồi tới file trùng
+    theo NFC; cuối cùng mới hỏi hệ tệp (đĩa không phân biệt hoa/thường). Không thấy ⇒ None.
+
+    Đối chiếu danh sách thư mục TRƯỚC: APFS (macOS) coi NFC và NFD là một, `isfile` trả True cho cả hai nên
+    không cho biết tên nào thật sự nằm trên đĩa."""
     if not d or not name:
         return None
-    if os.path.isfile(os.path.join(d, name + ".wav")):
-        return name
-    key = nfc(name)
     try:
         entries = sorted(os.listdir(d))
     except OSError:
-        return None
+        entries = []
+    if name + ".wav" in entries and os.path.isfile(os.path.join(d, name + ".wav")):
+        return name
+    key = nfc(name)
     for n in entries:
         if n.endswith(".wav") and nfc(n[:-4]) == key:
             return n[:-4]
-    return None
+    return name if os.path.isfile(os.path.join(d, name + ".wav")) else None
 
 
 def _locate(name):

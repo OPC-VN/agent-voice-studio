@@ -89,6 +89,27 @@ def test_names_match_nfc_on_directories(st):
     assert profiles._exists(nfc)
 
 
+@pytest.fixture
+def normalization_insensitive_fs(monkeypatch):
+    """Giả APFS (macOS) trên mọi máy: đĩa giữ tên NFD nhưng hỏi bằng NFC vẫn «có»."""
+    for fn in ("isfile", "isdir"):
+        real = getattr(os.path, fn)
+        monkeypatch.setattr(os.path, fn,
+                            lambda p, real=real: real(p) or real(unicodedata.normalize("NFD", os.fspath(p))))
+
+
+@pytest.mark.parametrize("kind", ["new", "legacy"])
+def test_nfc_lookup_returns_disk_name_on_normalization_insensitive_fs(st, normalization_insensitive_fs, kind):
+    nfd = unicodedata.normalize("NFD", "giọng-tiên")
+    nfc = unicodedata.normalize("NFC", "giọng-tiên")
+    d = st / "profiles" / nfd / "voice" if kind == "new" else st / "omnivoice" / "voices"
+    _clip(d, nfd)
+    assert os.path.isfile(str(d / f"{nfd}.wav").replace(nfd, nfc))      # đúng là đang giả được APFS
+    assert profiles._paths(nfc) == (str(d / f"{nfd}.wav"), str(d / f"{nfd}.txt"))
+    assert profiles.voice_dir(nfc) == str(d)
+    assert profiles._disk_name(nfc) == nfd
+
+
 def test_marker_count_in_records(st):
     new_voice(st, "alpha")
     (st / "profiles" / "alpha" / "voice" / "alpha.profile.json").write_text(

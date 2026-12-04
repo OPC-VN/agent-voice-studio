@@ -531,17 +531,18 @@ def profile_folder(name, root=None):
     root = root or profiles_dir()
     if not name or not is_profile_folder(name):
         return None
-    if os.path.isdir(os.path.join(root, name)):
-        return name
-    key = nfc(name)
+    # Đối chiếu danh sách trước: APFS coi NFC/NFD là một nên `isdir` không cho biết tên thật.
     try:
         entries = sorted(os.listdir(root))
     except OSError:
-        return None
+        entries = []
+    if name in entries and os.path.isdir(os.path.join(root, name)):
+        return name
+    key = nfc(name)
     for n in entries:
         if is_profile_folder(n) and nfc(n) == key and os.path.isdir(os.path.join(root, n)):
             return n
-    return None
+    return name if os.path.isdir(os.path.join(root, name)) else None      # đĩa không phân biệt hoa/thường
 
 
 def profile_root(name):
