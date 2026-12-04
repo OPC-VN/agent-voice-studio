@@ -102,3 +102,30 @@ giọng theo đúng cái tên mà lỗi gõ đó sẽ phá hỏng.
 hoặc để so sánh. Tách mỗi variant thành một profile thường; bản gốc nhiều phong cách vẫn nguyên
 vẹn. Hai hình dạng phục vụ nhu cầu khác nhau: **marker** đổi cách đọc *bên trong* một tác phẩm;
 **profile riêng** chọn giọng *cho* một tác phẩm.
+
+## Giọng cho vai lớp học Academy
+
+Bộ vai lớp học của `agent-academy-team` (`classroom/roles.yaml`) có trường `voice_profile` cho mỗi
+vai. Quy tắc gán giọng:
+
+- **Một profile mỗi vai.** `voice_profile` ghi tên một profile của trạm giọng, ví dụ một giọng cho
+  giảng viên, một giọng khác cho trợ giảng. Hai vai không dùng chung một profile, để người nghe
+  phân biệt được ai đang nói.
+- **Giọng của vai thắng giọng mặc định.** Khi lượt nói thuộc một vai có `voice_profile`, đọc bằng
+  profile đó; chỉ khi vai không có giá trị mới rơi về giọng mặc định của lệnh gọi, hoặc về chữ (xem dưới).
+- **Tạo giọng:** theo luồng ở `mining-protocol.md`, dựng profile bằng
+  `voice-studio lab build --name <profile> --mode new` (thêm phong cách về sau bằng chế độ add ở
+  mục trên). Chỉ dùng bản ghi của người đã đồng ý bằng văn bản.
+- **Kiểm giọng:** `voice-studio verify --wav <clip.wav>` cho từng clip tham chiếu (cổng ở
+  `verify-gates.md`), rồi `voice-studio speak --file <kịch bản> --profile <profile> --out <mp3> --json`
+  với một đoạn thử trước khi ghi tên vào `roles.yaml`.
+- **Chưa có giọng:** `voice_profile: null` (hoặc profile chưa tồn tại) thì lớp học chạy bằng chữ,
+  không lỗi. Bên chạy không được coi thiếu giọng là lý do dừng buổi học.
+- **Giới hạn:** voice-studio tổng hợp tiếng cục bộ; nhận dạng giọng chỉ dùng để kiểm đầu ra
+  (`verify`), chưa có nhận dạng cho hội thoại nói-nghe thời gian thực trong lớp.
+
+### Nguồn ý
+
+Ý gán giọng theo vai tham khảo cách `HKUDS/DeepTutor@a3bbcc70b` (Apache-2.0) gắn giọng theo
+persona; phần viết ở đây là lời và quy tắc riêng, không chép mã hay lời nhắc của nguồn.
+`NOTICE` của repo này chỉ liệt kê thành phần được gọi lúc chạy nên dòng ghi công nằm ở mục này.
