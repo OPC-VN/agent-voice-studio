@@ -108,19 +108,21 @@ vẹn. Hai hình dạng phục vụ nhu cầu khác nhau: **marker** đổi các
 Bộ vai lớp học của `agent-academy-team` (`classroom/roles.yaml`) có trường `voice_profile` cho mỗi
 vai. Quy tắc gán giọng:
 
-- **Một profile mỗi vai.** `voice_profile` ghi tên một profile của trạm giọng, ví dụ một giọng cho
+- **Một profile mỗi vai máy đóng.** `voice_profile` ghi tên một profile của trạm giọng, ví dụ một giọng cho
   giảng viên, một giọng khác cho trợ giảng. Hai vai không dùng chung một profile, để người nghe
-  phân biệt được ai đang nói.
+  phân biệt được ai đang nói. Vai `human_learner` (người học thật) luôn để `null`: không tạo giọng cho người thật.
 - **Giọng của vai thắng giọng mặc định.** Khi lượt nói thuộc một vai có `voice_profile`, đọc bằng
-  profile đó; chỉ khi vai không có giá trị mới rơi về giọng mặc định của lệnh gọi, hoặc về chữ (xem dưới).
+  profile đó; chỉ khi vai không có giá trị thì bộ chạy lớp quyết định (xem dưới).
 - **Tạo giọng:** theo luồng ở `mining-protocol.md`, dựng profile bằng
   `voice-studio lab build --name <profile> --mode new` (thêm phong cách về sau bằng chế độ add ở
   mục trên). Chỉ dùng bản ghi của người đã đồng ý bằng văn bản.
 - **Kiểm giọng:** `voice-studio verify --wav <clip.wav>` cho từng clip tham chiếu (cổng ở
   `verify-gates.md`), rồi `voice-studio speak --file <kịch bản> --profile <profile> --out <mp3> --json`
   với một đoạn thử trước khi ghi tên vào `roles.yaml`.
-- **Chưa có giọng:** `voice_profile: null` (hoặc profile chưa tồn tại) thì lớp học chạy bằng chữ,
-  không lỗi. Bên chạy không được coi thiếu giọng là lý do dừng buổi học.
+- **Chưa có giọng:** `voice_profile: null` thì lớp học chạy bằng chữ, không lỗi; việc rơi về chữ là
+  của bộ chạy lớp, không phải của voice-studio. Tên profile ghi ở `voice_profile` mà chưa có trong
+  trạm thì `voice-studio speak` trả mã thoát khác 0 — bộ chạy lớp phải bắt lỗi đó rồi chạy bằng chữ,
+  không dừng buổi học.
 - **Giới hạn:** voice-studio tổng hợp tiếng cục bộ; nhận dạng giọng chỉ dùng để kiểm đầu ra
   (`verify`), chưa có nhận dạng cho hội thoại nói-nghe thời gian thực trong lớp.
 
