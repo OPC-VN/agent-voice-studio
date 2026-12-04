@@ -4,6 +4,12 @@ Mới nhất trước. Mỗi mục là thứ **người dùng** thấy khác đi
 sử git. Số phiên bản ở đây, trong `pyproject.toml`, `voice_studio/__init__.py` và ba manifest
 plugin luôn cùng một số — `tests/test_version_sync.py` đỏ nếu lệch.
 
+## 0.7.1 — 2026-12-04
+
+Bản vá tài liệu, không đổi lệnh hay hợp đồng `API_VERSION`.
+
+- `skills/voice-routing/references/profile-and-markers.md`: thêm mục gán giọng theo vai lớp học (mỗi vai một profile, lớp vẫn chạy bằng chữ khi chưa có giọng) và mục «Nguồn ý» ghi công (SPR-146 TK14).
+
 ## 0.7.0 — 2026-11-22
 
 **Trạm giọng đổi bố cục: mỗi giọng một thư mục.** Hợp đồng `API_VERSION` 1.2.0 (thêm khoá, không phá khoá cũ).
