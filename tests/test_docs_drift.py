@@ -87,4 +87,4 @@ def test_page_links_the_current_marketing_path():
     text = _page()
     # Chỉ so phần đường: tên miền là tên tác giả, cổng rò danh tính không cho nó vào test.
     assert "/marketing-agent/" not in text, "đường cũ; trang marketing là /agent-marketing-team/"
-    assert ".vn/agent-marketing-team/" in text
+    assert "/sites/plugins/agent-marketing-team/" in text
