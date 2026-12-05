@@ -68,9 +68,9 @@ ALLOW = {
     ("tests/test_bgm_pick.py", "tien-to-pipeline"): 1,
     ("docs/troubleshooting.md", "tien-to-pipeline"): 1,        # dạy đổi tên biến cũ sang VOICE_BGM*
     # Ghi công tác giả + địa chỉ repo công khai: đúng chỗ, là điều kiện của license.
-    (".claude-plugin/marketplace.json", "tac-gia"): 4,
-    (".claude-plugin/plugin.json", "tac-gia"): 2,
-    (".codex-plugin/plugin.json", "tac-gia"): 2,
+    (".claude-plugin/marketplace.json", "tac-gia"): 2,
+    (".claude-plugin/plugin.json", "tac-gia"): 1,
+    (".codex-plugin/plugin.json", "tac-gia"): 1,
     # Tên đầy đủ, email, website tác giả: chủ dự án chủ động công khai (18/10) ở khối author/owner
     # của manifest, chủ bản quyền LICENSE/NOTICE và mục Author/Tác giả của README. Đếm chính xác
     # từng file: tên/email ở file khác, hay thêm một lần ở đây, vẫn đỏ.
@@ -81,16 +81,11 @@ ALLOW = {
     ("NOTICE", "ten-nguoi"): 2,
     ("README.md", "ten-nguoi"): 1,
     ("README.vi.md", "ten-nguoi"): 1,
-    ("NOTICE", "tac-gia"): 1,
-    ("README.md", "tac-gia"): 5,       # +2: URL repo trong prompt cài; +4: mục Author
-    ("README.vi.md", "tac-gia"): 5,     # +2: URL repo trong prompt cài; +4: mục Tác giả
+    ("README.md", "tac-gia"): 1,       # mục Author (URL repo giờ ở tổ chức OPC-VN, 05/12)
+    ("README.vi.md", "tac-gia"): 1,     # mục Tác giả (URL repo giờ ở tổ chức OPC-VN, 05/12)
         # INSTALL.md cho agent: địa chỉ repo công khai là NGUỒN DUY NHẤT mà prompt và luật an toàn trỏ tới.
         # Test cài đặt: hằng URL repo chính thức mà prompt phải trỏ tới.
                 # Trang host: lệnh `plugin marketplace add <chủ>/<repo>` mang địa chỉ repo công khai.
-            # Trang giới thiệu công khai (GitHub Pages): địa chỉ kho mã, tài liệu và các trang cùng họ
-    # là NỘI DUNG của trang, không phải rò rỉ. Vẫn khoá theo số đếm: thêm một liên kết là đỏ,
-    # nên không ai nhét được đường dẫn máy hay tên profile thật vào đây mà không bị nhìn thấy.
-    ("docs/index.html", "tac-gia"): 11,
 }
 
 # `.example` có trong danh sách vì `.env.example` là đúng loại file hay rò nhất: người ta
