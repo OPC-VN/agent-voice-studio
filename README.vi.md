@@ -3,7 +3,7 @@
 Quy trình sản xuất giọng để một AI agent chạy trọn vẹn: từ hàng giờ ghi âm thô đến một giọng
 đọc đã được kiểm chứng, mà sắc thái do chính kịch bản điều khiển.
 
-**[English](README.md)** · [Hướng dẫn](GUIDE.vi.md) · [Trang giới thiệu](https://ducnguyen.vn/agent-voice-studio/) · MIT
+**[English](README.md)** · [Hướng dẫn](GUIDE.vi.md) · [Trang giới thiệu](https://opc-os.one/sites/plugins/agent-voice-studio/) · MIT
 
 ---
 
@@ -212,7 +212,7 @@ phẩm vào mục đích thương mại.
 
 **Nguyễn Quang Đức** (Tobi) — nhà sáng lập, CEO KPIM và đồng sáng lập COMPA Class; chuyên gia Data/AI và giảng viên công nghệ tại Việt Nam.
 
-Website: https://ducnguyen.vn · GitHub: [@ducnguyen221](https://github.com/ducnguyen221) · Liên hệ: ducnguyen.ams@gmail.com
+Website: https://opc-os.one/ · GitHub: [OPC-VN](https://github.com/OPC-VN) · Liên hệ: ducnguyen.ams@gmail.com
 
 ## Giấy phép
 
