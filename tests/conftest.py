@@ -8,6 +8,7 @@ thay bằng module giả. Hai việc làm chung cho mọi test:
    đang đặt `VOICE_STATION`, `OMNIVOICE_DIR`, `NEWS_BGM`… và test không được phép đọc
    nhầm trạm thật của máy đó.
 """
+import json
 import os
 import sys
 from contextlib import contextmanager
@@ -64,6 +65,56 @@ def sandbox_home(tmp_path, monkeypatch):
     monkeypatch.setenv("HOMEDRIVE", drive)
     monkeypatch.setenv("HOMEPATH", tail)
     return home
+
+
+STATION_REL = "_STUDIOS/agent-voice-studio"
+
+
+@pytest.fixture
+def fake_ws_resolver(tmp_path):
+    """Resolver và bản đồ giả; bên gọi tự chọn biến định vị gốc OpcOS."""
+    def install(root=tmp_path, destination=STATION_REL):
+        script = root / "system" / "operations" / "lib" / "ws_resolve.py"
+        script.parent.mkdir(parents=True, exist_ok=True)
+        script.write_text(
+            '''import json
+import os
+import sys
+from pathlib import Path
+
+command, repo_key, flag, manifest = sys.argv[1:]
+assert command == "station" and repo_key == "agent-voice-studio" and flag == "--manifest"
+map_data = json.loads(Path(__file__).with_name("fake-map.json").read_text(encoding="utf-8"))
+area = map_data[repo_key]
+try:
+    declaration = json.loads(Path(manifest).read_text(encoding="utf-8-sig"))
+    expected = {"version": 1, "repo_key": repo_key, "station_env": "WS_AGENT_VOICE_STUDIO",
+                "area_id": area["area_id"]}
+    if declaration != expected or type(declaration["version"]) is not int:
+        raise ValueError("unexpected station declaration")
+except (OSError, ValueError) as error:
+    print(f"WS_BAD_MANIFEST: {error}", file=sys.stderr)
+    sys.exit(2)
+
+base = os.environ.get("OPCOS_WORKSPACES", "").strip()
+if not base:
+    base = Path(__file__).parents[3] / "workspaces"
+print(Path(base).expanduser().absolute() / area["destination"])
+''',
+            encoding="utf-8",
+        )
+        map_file = script.with_name("fake-map.json")
+        map_file.write_text(json.dumps({"agent-voice-studio": {
+            "area_id": "voice", "destination": str(destination),
+        }}), encoding="utf-8")
+        return map_file
+
+    return install
+
+
+@pytest.fixture
+def default_ws_resolver(fake_ws_resolver):
+    fake_ws_resolver()
 
 
 # ── Engine GIẢ dùng chung cho test CLI / MCP / make-profile ─────────────────────────────

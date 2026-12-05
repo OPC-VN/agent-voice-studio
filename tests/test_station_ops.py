@@ -16,8 +16,10 @@ from pathlib import Path
 
 import pytest
 
-from conftest import last_json
+from conftest import STATION_REL, last_json
 from voice_studio import _env, cli, doctor, precommit, station
+
+pytestmark = pytest.mark.usefixtures("default_ws_resolver")
 
 HAS_GIT = shutil.which("git") is not None
 GIT_ENV = dict(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.invalid",
@@ -436,9 +438,9 @@ def test_migrate_asks_where_and_confirms_with_counts(embedded_repo, tmp_path, mo
     prompts = []
     answers = iter(["", "y"])                                   # Enter = nơi gợi ý, rồi xác nhận
     res = station.do_migrate(ask=lambda p: prompts.append(p) or next(answers))
-    want = os.path.abspath(str(ws / "voice"))
+    want = os.path.abspath(str(ws / STATION_REL))
     assert os.path.normcase(res["station"]) == os.path.normcase(want)
-    assert (ws / "voice" / "omnivoice" / "voices" / "demo.wav").is_file()
+    assert (ws / STATION_REL / "omnivoice" / "voices" / "demo.wav").is_file()
     assert not (embedded_repo / "workspaces").exists()
     ask_where, confirm = prompts
     assert want in ask_where                                    # gợi ý hiện đường tuyệt đối
@@ -480,7 +482,7 @@ def test_migrate_relative_opcos_var_is_suggested_as_absolute(embedded_repo, tmp_
     prompts = []
     answers = iter(["", "y"])
     res = station.do_migrate(ask=lambda p: prompts.append(p) or next(answers))
-    want = os.path.abspath(str(tmp_path / "rel" / "voice"))
+    want = os.path.abspath(str(tmp_path / "rel" / STATION_REL))
     assert os.path.isabs(res["station"]) and os.path.normcase(res["station"]) == os.path.normcase(want)
     assert want in prompts[0]
     local = json.loads((embedded_repo / "studio.local.json").read_text(encoding="utf-8"))
@@ -489,8 +491,8 @@ def test_migrate_relative_opcos_var_is_suggested_as_absolute(embedded_repo, tmp_
 
 def test_migrate_rejects_busy_target_before_confirming(embedded_repo, tmp_path, monkeypatch):
     ws = _opcos_var(tmp_path, monkeypatch)
-    (ws / "voice").mkdir()
-    (ws / "voice" / "x").write_text("x", encoding="utf-8")
+    (ws / STATION_REL).mkdir(parents=True)
+    (ws / STATION_REL / "x").write_text("x", encoding="utf-8")
     prompts = []
     with pytest.raises(station.ContractError, match="không rỗng"):
         station.do_migrate(ask=lambda p: prompts.append(p) or "")
@@ -873,9 +875,9 @@ def bare_repo(tmp_path, monkeypatch, sandbox_home):
 
 def opcos_ws(tmp_path, monkeypatch, marked=True):
     ws = tmp_path / "opcos-ws"
-    (ws / "voice").mkdir(parents=True)
+    (ws / STATION_REL).mkdir(parents=True)
     if marked:
-        (ws / "voice" / "station.json").write_text("{}", encoding="utf-8")
+        (ws / STATION_REL / "station.json").write_text("{}", encoding="utf-8")
     monkeypatch.setenv("OPCOS_WORKSPACES", str(ws))
     return ws
 
@@ -883,13 +885,13 @@ def opcos_ws(tmp_path, monkeypatch, marked=True):
 @pytest.mark.parametrize("target_state", ["missing", "empty", "marked"])
 def test_init_rejects_marked_opcos_base_before_accepting_a_target(
         target_state, bare_repo, tmp_path, monkeypatch, capsys):
-    """A marked OPCOS_WORKSPACES base is invalid whether voice is absent or already marked."""
+    """A marked OPCOS_WORKSPACES base is invalid regardless of the target's state."""
     base = tmp_path / "marked-opcos-base"
     base.mkdir()
     (base / "station.json").write_text("{}", encoding="utf-8")
-    target = base / "voice"
+    target = base / STATION_REL
     if target_state != "missing":
-        target.mkdir()
+        target.mkdir(parents=True)
     if target_state == "marked":
         (target / "station.json").write_text("{}", encoding="utf-8")
     monkeypatch.setenv("OPCOS_WORKSPACES", str(base))
@@ -911,15 +913,15 @@ def test_init_rejects_marked_opcos_base_through_junction(
     base = tmp_path / "marked-opcos-base"
     base.mkdir()
     (base / "station.json").write_text("{}", encoding="utf-8")
-    (base / "voice").mkdir()
-    (base / "voice" / "station.json").write_text("{}", encoding="utf-8")
+    (base / STATION_REL).mkdir(parents=True)
+    (base / STATION_REL / "station.json").write_text("{}", encoding="utf-8")
     alias = tmp_path / "opcos-alias"
     _junction(alias, base)
-    if not (alias / "station.json").is_file() or not (alias / "voice" / "station.json").is_file():
+    if not (alias / "station.json").is_file() or not (alias / STATION_REL / "station.json").is_file():
         pytest.skip("junction traversal is unavailable here")
     monkeypatch.setenv("OPCOS_WORKSPACES", str(alias))
     assert _env.has_marker(str(alias))
-    assert _env.opcos_station() == str(alias / "voice")
+    assert _env.opcos_station() == str(alias / STATION_REL)
     before_repo = _hashes(bare_repo)
     before_base = _hashes(base)
 
@@ -935,7 +937,7 @@ def test_init_rejects_marked_opcos_base_through_junction(
 def test_init_uses_marked_voice_child_when_opcos_base_is_ordinary(
         bare_repo, tmp_path, monkeypatch, capsys):
     base = opcos_ws(tmp_path, monkeypatch, marked=True)
-    target = base / "voice"
+    target = base / STATION_REL
     keep = target / "keep.txt"
     keep.write_text("existing target data", encoding="utf-8")
     before_keep = keep.read_bytes()
@@ -955,8 +957,8 @@ def test_init_explicit_station_does_not_validate_unused_marked_opcos_base(
     base = tmp_path / "marked-opcos-base"
     base.mkdir()
     (base / "station.json").write_text("{}", encoding="utf-8")
-    (base / "voice").mkdir()
-    (base / "voice" / "station.json").write_text("{}", encoding="utf-8")
+    (base / STATION_REL).mkdir(parents=True)
+    (base / STATION_REL / "station.json").write_text("{}", encoding="utf-8")
     monkeypatch.setenv("OPCOS_WORKSPACES", str(base))
     explicit = tmp_path / "explicit-station"
 
@@ -972,12 +974,12 @@ def test_doctor_hints_init_when_opcos_station_unused(bare_repo, tmp_path, monkey
     ws = opcos_ws(tmp_path, monkeypatch)
     c = by_name(doctor.run_checks())["opcos-station"]
     assert c["level"] == "warn" and not c["ok"]
-    assert "init --mode separate --station" in c["hint"] and str(ws / "voice") in c["hint"]
+    assert "init --mode separate --station" in c["hint"] and str(ws / STATION_REL) in c["hint"]
 
 
 @pytest.mark.parametrize("marked", [True, False])
 def test_doctor_silent_when_embedded_was_chosen_on_purpose(marked, bare_repo, tmp_path, monkeypatch):
-    """Đã ghi lựa chọn embedded vào studio.local.json thì có `<biến>/voice` cũng không nhắc mỗi lần."""
+    """Đã ghi lựa chọn embedded vào studio.local.json thì có `đích OpcOS` cũng không nhắc mỗi lần."""
     opcos_ws(tmp_path, monkeypatch, marked=marked)
     (bare_repo / "studio.local.json").write_text(
         json.dumps({"mode": "embedded", "station_path": "workspaces"}), encoding="utf-8")
@@ -1134,7 +1136,7 @@ def test_init_old_station_chuyen_then_yes_moves_it_with_two_questions(old_data_r
     before = _hashes(old_data_repo / "workspaces")
     ask = _scripted("chuyen", "y")
     res = station.do_init(ask=ask)
-    oc = tmp_path / "opcos-ws" / "voice"
+    oc = tmp_path / "opcos-ws" / STATION_REL
     assert len(ask.prompts) == 2 and "y/N" in ask.prompts[1] and str(oc) in ask.prompts[1]
     assert res["mode"] == "separate" and os.path.normcase(res["station"]) == os.path.normcase(str(oc))
     assert not (old_data_repo / "workspaces").exists()
@@ -1159,15 +1161,15 @@ def test_init_old_station_chuyen_then_decline_keeps_it_with_exit_0(answer, old_d
     assert _local(old_data_repo)["mode"] == "embedded"
     after = _hashes(old_data_repo / "workspaces")
     assert _kept(before, after)
-    assert not (tmp_path / "opcos-ws" / "voice").exists()
+    assert not (tmp_path / "opcos-ws" / STATION_REL).exists()
     assert (old_data_repo / ".env").is_file()
     assert "migrate --to separate" in capsys.readouterr().err
 
 
 def test_init_old_station_chuyen_into_a_non_empty_target_is_code_2_before_the_y_n_question(old_data_repo, tmp_path):
     """Target không rỗng ⇒ mã 2 TRƯỚC câu y/N; trạm cũ đã ghi embedded vẫn dùng được."""
-    oc = tmp_path / "opcos-ws" / "voice"
-    oc.mkdir()
+    oc = tmp_path / "opcos-ws" / STATION_REL
+    oc.mkdir(parents=True)
     (oc / "co-san.txt").write_text("x", encoding="utf-8")
     before = _hashes(old_data_repo / "workspaces")
     ask = _scripted("chuyen")
@@ -1188,9 +1190,9 @@ def test_init_old_station_dry_run_with_chuyen_prints_the_plan_and_writes_nothing
     station._print_init(res)
     err = capsys.readouterr().err
     assert len(ask.prompts) == 1
-    assert "sẽ dời" in err and str(tmp_path / "opcos-ws" / "voice") in err
+    assert "sẽ dời" in err and str(tmp_path / "opcos-ws" / STATION_REL) in err
     assert not (old_data_repo / "studio.local.json").exists()
-    assert not (tmp_path / "opcos-ws" / "voice").exists()
+    assert not (tmp_path / "opcos-ws" / STATION_REL).exists()
     assert _hashes(old_data_repo) == snap
 
 
@@ -1201,7 +1203,7 @@ def test_init_old_station_ctrl_c_at_the_y_n_question_propagates_and_moves_nothin
         station.do_init(ask=_scripted("chuyen", KeyboardInterrupt))
     assert _local(old_data_repo)["mode"] == "embedded"
     assert _kept(before, _hashes(old_data_repo / "workspaces"))
-    assert not (tmp_path / "opcos-ws" / "voice").exists()
+    assert not (tmp_path / "opcos-ws" / STATION_REL).exists()
 
 
 def test_init_old_station_yes_keeps_it_and_the_second_run_is_silent_and_never_asks(old_data_repo, capsys):
@@ -1210,7 +1212,7 @@ def test_init_old_station_yes_keeps_it_and_the_second_run_is_silent_and_never_as
     err = capsys.readouterr().err
     assert res["mode"] == "embedded" and _local(old_data_repo)["mode"] == "embedded"
     assert "migrate --to separate" in err
-    assert not (old_data_repo.parent / "opcos-ws" / "voice").exists()
+    assert not (old_data_repo.parent / "opcos-ws" / STATION_REL).exists()
     res2 = station.do_init(ask=_scripted())
     assert res2["mode"] == "embedded"
     assert "migrate --to separate" not in capsys.readouterr().err

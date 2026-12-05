@@ -2,21 +2,21 @@
 × {bố cục trạm nhúng trong repo: chưa có / chỉ có tên số ít cũ / đã có workspaces / có cả hai}
 × {cách gọi}. Một bảng, một nơi: đổi hành vi thì phải đổi bảng này.
 
-Tên trạm luôn là `voice`, thư mục gốc luôn là `workspaces`:
-  · cài cạnh OpcOS (biến đặt) → `<biến>/voice`;
+Đích trạm theo cách cài:
+  · cài cạnh OpcOS (biến đặt) → `đích OpcOS`;
   · cài riêng lẻ → trạm nhúng `<repo>/workspaces`. Tên số ít cũ `<repo>/workspace` chỉ còn được
     NHẬN (khi nó đã là trạm mà `workspaces` chưa có); `init` mới không bao giờ tạo nó.
 
 Luật chung:
-  · `--yes` KHÔNG BAO GIỜ hỏi (có hay không có terminal). Biến đặt ⇒ `<biến>/voice` (đã dấu: dùng thẳng,
+  · `--yes` KHÔNG BAO GIỜ hỏi (có hay không có terminal). Biến đặt ⇒ `đích OpcOS` (đã dấu: dùng thẳng,
     chưa dấu: dựng + một dòng); biến vắng ⇒ trạm nhúng. Ngoại lệ: trạm nhúng đã mang dấu (có dữ liệu) mà
     chưa ghi lựa chọn ⇒ GIỮ trạm cũ, không dựng trạm OpcOS rỗng cạnh nó.
   · Không có người (`--non-interactive`, không terminal, hết dữ liệu): biến đặt ⇒ như `--yes`; biến vắng ⇒
     mã 2 (không đoán chế độ).
-  · Có người, biến đặt: một câu nhận đường — Enter ra `<biến>/voice` (kể cả khi đã dấu); `1`/`2`/`embedded`/
+  · Có người, biến đặt: một câu nhận đường — Enter ra `đích OpcOS` (kể cả khi đã dấu); `1`/`2`/`embedded`/
     `separate` ⇒ mã 2. Biến vắng: câu hỏi hai đường, Enter = trạm nhúng. Ctrl+C ở mọi câu ⇒ lan ra ngoài
     (`contract.run` đổi thành mã 2).
-  · `--mode separate`: biến đặt ⇒ `<biến>/voice`; biến vắng ⇒ hỏi đường (có người) hoặc mã 2.
+  · `--mode separate`: biến đặt ⇒ `đích OpcOS`; biến vắng ⇒ hỏi đường (có người) hoặc mã 2.
 """
 import builtins
 import json
@@ -25,6 +25,7 @@ from collections import namedtuple
 
 import pytest
 
+from conftest import STATION_REL
 from voice_studio import cli, station
 from voice_studio.contract import ContractError
 
@@ -38,7 +39,7 @@ def _boom(*_a, **_k):
 
 
 @pytest.fixture
-def world(tmp_path, monkeypatch):
+def world(tmp_path, monkeypatch, default_ws_resolver):
     def build(layout, var, recorded=None):
         repo = tmp_path / "repo"
         (repo / "voice_studio").mkdir(parents=True)
@@ -54,16 +55,16 @@ def world(tmp_path, monkeypatch):
             (new / "omnivoice" / "voices").mkdir(parents=True)
         ws = tmp_path / "ws"
         if var != "unset":
-            (ws / "voice").mkdir(parents=True)
+            (ws / STATION_REL).mkdir(parents=True)
             monkeypatch.setenv("OPCOS_WORKSPACES", str(ws))
             if var == "marked":
-                (ws / "voice" / "station.json").write_text("{}", encoding="utf-8")
+                (ws / STATION_REL / "station.json").write_text("{}", encoding="utf-8")
         typed = tmp_path / "go-vao"
         if recorded is not None:                     # lựa chọn đã ghi trong studio.local.json
             rec = {k: (str(typed) if v == "@typed" else v) for k, v in recorded.items()}
             (repo / "studio.local.json").write_text(json.dumps(rec), encoding="utf-8")
         return {"embedded": ("embedded", str(old if layout == "old" else new)),
-                "oc": ("separate", str(ws / "voice")),
+                "oc": ("separate", str(ws / STATION_REL)),
                 "typed": ("separate", str(typed)),
                 "typed_path": str(typed),
                 "exit2": None}
@@ -292,7 +293,7 @@ def test_old_station_with_data_is_kept_and_says_how_to_move(call, var, layout, w
     err = capsys.readouterr().err
     if var == "unmarked":
         assert f"migrate --to separate --station {oc}" in err
-    else:                                          # <biến>/voice is a station too
+    else:                                          # đích OpcOS is a station too
         assert "hai trạm" in err and "migrate --to separate" not in err
         assert f"--station {oc}" in err
 
@@ -359,13 +360,13 @@ def test_opcos_workspaces_pointing_at_a_file_is_code_2_naming_the_variable(flags
 def test_opcos_workspaces_voice_entry_being_a_file_is_code_2_naming_the_variable(world, tmp_path, monkeypatch, capsys):
     world("none", "unset")
     ws = tmp_path / "ws"
-    ws.mkdir()
-    (ws / "voice").write_text("x", encoding="utf-8")
+    (ws / STATION_REL).parent.mkdir(parents=True)
+    (ws / STATION_REL).write_text("x", encoding="utf-8")
     monkeypatch.setenv("OPCOS_WORKSPACES", str(ws))
     rc = cli.main(["init", "--yes", "--json"])
     out, err = capsys.readouterr()
     last = json.loads(out.strip().splitlines()[-1])
-    # the ERROR itself must name the variable (not just an earlier "[init] separate: dùng … OPCOS_WORKSPACES/voice" line)
+    # Chính thông báo lỗi phải nêu tên biến, kể cả khi chưa in dòng chọn trạm.
     assert rc == 2 and last["code"] == 2 and "OPCOS_WORKSPACES" in last["error"] and "FILE" in last["error"]
     assert "Traceback" not in err and "[init] separate: dùng" not in err
 
@@ -385,7 +386,7 @@ def test_relative_opcos_workspaces_gives_an_absolute_station_with_yes(world, tmp
     monkeypatch.setenv("OPCOS_WORKSPACES", "relws")
     mode, st, _ = station.choose_mode(yes=True)
     assert mode == "separate" and os.path.isabs(st)
-    assert os.path.normcase(st) == os.path.normcase(str(tmp_path / "relws" / "voice"))
+    assert os.path.normcase(st) == os.path.normcase(str(tmp_path / "relws" / STATION_REL))
 
 
 # ── dòng in khi dựng trạm OpcOS mới ────────────────────────────────────────────────────────
@@ -530,7 +531,7 @@ def test_opcos_workspaces_that_is_itself_a_station_is_code_2_and_nothing_is_nest
     out, err = capsys.readouterr()
     last = json.loads(out.strip().splitlines()[-1])
     assert rc == 2 and "OPCOS_WORKSPACES" in last["error"] and "Traceback" not in err
-    assert not (ws / "voice").exists() and not (tmp_path / "repo" / "studio.local.json").exists()
+    assert not (ws / STATION_REL).exists() and not (tmp_path / "repo" / "studio.local.json").exists()
 
 
 def test_the_real_workspaces_root_layout_is_not_mistaken_for_a_station(world, tmp_path, monkeypatch):
@@ -542,30 +543,32 @@ def test_the_real_workspaces_root_layout_is_not_mistaken_for_a_station(world, tm
     (ws / "README.md").write_text("x", encoding="utf-8")
     monkeypatch.setenv("OPCOS_WORKSPACES", str(ws))
     mode, st, _ = station.choose_mode(yes=True)
-    assert mode == "separate" and os.path.normcase(st) == os.path.normcase(str(ws / "voice"))
+    assert mode == "separate" and os.path.normcase(st) == os.path.normcase(str(ws / STATION_REL))
 
 
 # ── the two cases that stay as they are, now pinned through the whole `init` (not just choose_mode) ─────────
 
-def test_opcos_workspaces_inside_the_repo_is_built_through_init(world, tmp_path, monkeypatch, capsys):
+def test_opcos_workspaces_inside_the_repo_is_built_through_init(
+        world, tmp_path, monkeypatch, capsys, fake_ws_resolver):
     """Pinned as current behaviour, not a contract: whether this should be refused is still open."""
     world("none", "unset")
+    fake_ws_resolver(tmp_path / "repo")
     monkeypatch.setenv("OPCOS_WORKSPACES", str(tmp_path / "repo" / "ws"))
     rc = cli.main(["init", "--yes", "--json"])
     assert rc == 0, capsys.readouterr().err
-    assert (tmp_path / "repo" / "ws" / "voice" / "station.json").is_file()
+    assert (tmp_path / "repo" / "ws" / STATION_REL / "station.json").is_file()
 
 
 def test_opcos_voice_dir_not_empty_without_marker_is_used_through_init(world, tmp_path, monkeypatch, capsys):
     """Pinned as current behaviour, not a contract: the directory is used as is, nothing is deleted."""
     world("none", "unset")
     ws = tmp_path / "ws"
-    (ws / "voice").mkdir(parents=True)
-    (ws / "voice" / "la.txt").write_bytes(b"x")
+    (ws / STATION_REL).mkdir(parents=True)
+    (ws / STATION_REL / "la.txt").write_bytes(b"x")
     monkeypatch.setenv("OPCOS_WORKSPACES", str(ws))
     rc = cli.main(["init", "--yes", "--json"])
     assert rc == 0, capsys.readouterr().err
-    assert (ws / "voice" / "la.txt").read_bytes() == b"x" and (ws / "voice" / "station.json").is_file()
+    assert (ws / STATION_REL / "la.txt").read_bytes() == b"x" and (ws / STATION_REL / "station.json").is_file()
 
 
 def test_extended_length_prefix_is_a_valid_value_not_an_illegal_character(world, tmp_path, monkeypatch, capsys):
@@ -575,11 +578,12 @@ def test_extended_length_prefix_is_a_valid_value_not_an_illegal_character(world,
     world("none", "unset")
     ws = tmp_path / "ws"
     ws.mkdir()
+    monkeypatch.setenv("OPCOS_ROOT", str(tmp_path))
     monkeypatch.setenv("OPCOS_WORKSPACES", "\\\\?\\" + str(ws))
     rc = cli.main(["init", "--yes", "--json"])
     out, err = capsys.readouterr()
     assert rc == 0, err
-    assert (ws / "voice" / "station.json").is_file()
+    assert (ws / STATION_REL / "station.json").is_file()
 
 
 def test_an_illegal_character_after_the_extended_length_prefix_is_still_refused(world, tmp_path, monkeypatch, capsys):

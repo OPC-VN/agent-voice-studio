@@ -15,7 +15,7 @@ import pytest
 from voice_studio import _env, cli
 from voice_studio.contract import StationMissing
 
-from conftest import last_json
+from conftest import STATION_REL, last_json
 
 
 def same(a, b):
@@ -200,8 +200,8 @@ def test_resolve_station_ignores_opcos_workspaces(repo, tmp_path, monkeypatch):
 
 def make_opcos_station(tmp_path, name="ocws"):
     ws = tmp_path / name
-    (ws / "voice").mkdir(parents=True)
-    (ws / "voice" / "station.json").write_text("{}", encoding="utf-8")
+    (ws / STATION_REL).mkdir(parents=True)
+    (ws / STATION_REL / "station.json").write_text("{}", encoding="utf-8")
     return ws
 
 
@@ -210,21 +210,22 @@ def test_sandbox_home_hides_real_home(sandbox_home, tmp_path):
     assert "OPCOS_WORKSPACES" not in os.environ and "VOICE_STATION" not in os.environ
 
 
-def test_opcos_station_found_when_marked(tmp_path, monkeypatch):
+def test_opcos_station_found_when_marked(tmp_path, monkeypatch, default_ws_resolver):
     ws = make_opcos_station(tmp_path)
     monkeypatch.setenv("OPCOS_WORKSPACES", str(ws))
-    assert _env.opcos_station() == str(ws / "voice")
+    assert _env.opcos_station() == str(ws / STATION_REL)
 
 
-def test_opcos_station_none_without_marker(tmp_path, monkeypatch):
-    (tmp_path / "ocws" / "voice").mkdir(parents=True)        # thư mục có, không dấu trạm
+def test_opcos_station_none_without_marker(tmp_path, monkeypatch, default_ws_resolver):
+    (tmp_path / "ocws" / STATION_REL).mkdir(parents=True)        # thư mục có, không dấu trạm
     monkeypatch.setenv("OPCOS_WORKSPACES", str(tmp_path / "ocws"))
     assert _env.opcos_station() is None
     monkeypatch.delenv("OPCOS_WORKSPACES")
     assert _env.opcos_station() is None
 
 
-def test_opcos_station_blank_file_or_tilde(tmp_path, monkeypatch, sandbox_home):
+def test_opcos_station_blank_file_or_tilde(tmp_path, monkeypatch, sandbox_home, default_ws_resolver,
+                                          fake_ws_resolver):
     for blank in ("", "  "):
         monkeypatch.setenv("OPCOS_WORKSPACES", blank)
         assert _env.opcos_station() is None
@@ -233,8 +234,9 @@ def test_opcos_station_blank_file_or_tilde(tmp_path, monkeypatch, sandbox_home):
     monkeypatch.setenv("OPCOS_WORKSPACES", str(f))
     assert _env.opcos_station() is None
     make_opcos_station(sandbox_home, "ws")
+    fake_ws_resolver(sandbox_home)
     monkeypatch.setenv("OPCOS_WORKSPACES", "~/ws")
-    assert same(_env.opcos_station(), sandbox_home / "ws" / "voice")
+    assert same(_env.opcos_station(), sandbox_home / "ws" / STATION_REL)
 
 
 def test_tier6_default_is_repo_workspaces_even_before_init(repo, home):
@@ -271,3 +273,88 @@ def test_init_yes_in_clone_builds_repo_workspaces(repo, home, capsys):
     assert not (repo / "workspace").exists()
     st, src = _env.resolve_station()
     assert same(st, new_dir(repo))
+
+
+@pytest.fixture
+def opcos_manifest(repo, monkeypatch):
+    """Cho điểm vào suy gốc repo từ vị trí mã giả, không đụng file khai thật."""
+    monkeypatch.setattr(_env, "__file__", str(repo / "voice_studio" / "_env.py"))
+    return repo / "workspace.station.json"
+
+
+@pytest.mark.parametrize("field,value", [
+    (None, None), ("version", "1"), ("repo_key", "other-repo"),
+    ("station_env", "WS_OTHER_REPO"), ("area_id", "other-area"),
+], ids=["missing", "version-type", "repo-key", "station-env", "area-id"])
+def test_init_rejects_bad_workspace_manifest_before_writing(
+        field, value, opcos_manifest, tmp_path, monkeypatch, capsys, fake_ws_resolver):
+    workspace_root = tmp_path / "workspaces"
+    fake_ws_resolver()
+    monkeypatch.setenv("OPCOS_ROOT", str(tmp_path))
+    monkeypatch.setenv("OPCOS_WORKSPACES", str(workspace_root))
+    if field is not None:
+        declaration = {"version": 1, "repo_key": "agent-voice-studio",
+                       "station_env": "WS_AGENT_VOICE_STUDIO", "area_id": "voice"}
+        declaration[field] = value
+        opcos_manifest.write_text(json.dumps(declaration), encoding="utf-8")
+    before = set(tmp_path.rglob("*"))
+
+    rc = cli.main(["init", "--yes", "--json"])
+
+    out, err = capsys.readouterr()
+    assert rc == 2 and last_json(out)["code"] == 2
+    assert "WS_BAD_MANIFEST: " in err
+    assert last_json(out)["error"].strip() in err
+    assert set(tmp_path.rglob("*")) == before
+
+
+def test_init_uses_updated_destination_from_map(repo, tmp_path, monkeypatch, capsys, fake_ws_resolver):
+    monkeypatch.setenv("OPCOS_ROOT", str(tmp_path))
+    workspace_root = tmp_path / "workspaces"
+    map_file = fake_ws_resolver()
+    assert cli.main(["init", "--yes", "--dry-run", "--json"]) == 0
+    assert same(last_json(capsys.readouterr().out)["station"], workspace_root / STATION_REL)
+
+    mapping = json.loads(map_file.read_text(encoding="utf-8"))
+    destination = "moved studios/giọng thử"
+    mapping["agent-voice-studio"]["destination"] = destination
+    map_file.write_text(json.dumps(mapping), encoding="utf-8")
+
+    assert cli.main(["init", "--yes", "--dry-run", "--json"]) == 0
+    assert same(last_json(capsys.readouterr().out)["station"], workspace_root / destination)
+    assert not workspace_root.exists()
+
+
+def test_init_missing_opcos_resolver_stops_before_writing(repo, tmp_path, monkeypatch, capsys, fake_ws_resolver):
+    fake_ws_resolver()
+    monkeypatch.setenv("OPCOS_ROOT", str(tmp_path / "no-resolver"))
+    monkeypatch.setenv("OPCOS_WORKSPACES", str(tmp_path / "workspaces"))
+    before = set(tmp_path.rglob("*"))
+
+    rc = cli.main(["init", "--yes", "--json"])
+
+    out, err = capsys.readouterr()
+    assert rc == 2 and "WS_BAD_CONFIG" in err and "WS_BAD_CONFIG" in last_json(out)["error"]
+    assert set(tmp_path.rglob("*")) == before
+
+
+def test_init_explicit_environment_precedes_opcos(repo, tmp_path, monkeypatch):
+    from voice_studio import station
+    monkeypatch.setenv("OPCOS_ROOT", str(tmp_path / "no-resolver"))
+    monkeypatch.setenv("OPCOS_WORKSPACES", str(tmp_path / "workspaces"))
+    chosen = tmp_path / "chosen"
+    engine = tmp_path / "legacy" / "omnivoice"
+    monkeypatch.setenv("VOICE_STATION", str(chosen))
+    monkeypatch.setenv("OMNIVOICE_DIR", str(engine))
+
+    assert same(station.choose_mode(yes=True)[1], chosen)
+    monkeypatch.delenv("VOICE_STATION")
+    assert same(station.choose_mode(yes=True)[1], engine.parent)
+
+
+def test_standalone_init_needs_no_manifest(repo, opcos_manifest, capsys):
+    assert not opcos_manifest.exists()
+    assert "OPCOS_ROOT" not in os.environ and "OPCOS_WORKSPACES" not in os.environ
+    assert cli.main(["init", "--yes", "--dry-run", "--json"]) == 0
+    result = last_json(capsys.readouterr().out)
+    assert result["mode"] == "embedded" and same(result["station"], new_dir(repo))

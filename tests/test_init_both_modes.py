@@ -8,8 +8,10 @@ import os
 
 import pytest
 
-from conftest import last_json
+from conftest import STATION_REL, last_json
 from voice_studio import API_VERSION, _env, cli, station
+
+pytestmark = pytest.mark.usefixtures("default_ws_resolver")
 
 
 @pytest.fixture
@@ -559,12 +561,12 @@ def test_host_venv_classifies_prefixes(tmp_path):
 
 @pytest.fixture
 def opcos(tmp_path, monkeypatch, sandbox_home):
-    """OPCOS_WORKSPACES trỏ thư mục có `voice/station.json`; trả đường trạm OpcOS."""
+    """Tạo dấu trạm tại đích của bản đồ giả và trả về đích đó."""
     ws = tmp_path / "opcos-ws"
-    (ws / "voice").mkdir(parents=True)
-    (ws / "voice" / "station.json").write_text("{}", encoding="utf-8")
+    (ws / STATION_REL).mkdir(parents=True)
+    (ws / STATION_REL / "station.json").write_text("{}", encoding="utf-8")
     monkeypatch.setenv("OPCOS_WORKSPACES", str(ws))
-    return ws / "voice"
+    return ws / STATION_REL
 
 
 def read_local(repo):
@@ -582,15 +584,17 @@ def test_init_mode_separate_defaults_to_opcos_station_and_writes_absolute_path(r
     assert not (repo / "workspaces").exists()
 
 
-def test_init_separate_relative_opcos_workspaces_writes_absolute_path(repo, tmp_path, monkeypatch, sandbox_home):
+def test_init_separate_relative_opcos_workspaces_writes_absolute_path(
+        repo, tmp_path, monkeypatch, sandbox_home, fake_ws_resolver):
     """OPCOS_WORKSPACES tương đối + cwd ≠ repo: station_path vẫn tuyệt đối và resolve_station() đúng."""
     cwd = tmp_path / "elsewhere"
-    (cwd / "ws" / "voice").mkdir(parents=True)
-    (cwd / "ws" / "voice" / "station.json").write_text("{}", encoding="utf-8")
+    fake_ws_resolver(cwd)
+    (cwd / "ws" / STATION_REL).mkdir(parents=True)
+    (cwd / "ws" / STATION_REL / "station.json").write_text("{}", encoding="utf-8")
     monkeypatch.chdir(cwd)
     monkeypatch.setenv("OPCOS_WORKSPACES", "ws")
     res = station.do_init(mode="separate", ask=never_ask)
-    want = os.path.abspath(str(cwd / "ws" / "voice"))
+    want = os.path.abspath(str(cwd / "ws" / STATION_REL))
     assert os.path.normcase(res["station"]) == os.path.normcase(want)
     sp = read_local(repo)["station_path"]
     assert os.path.isabs(sp) and os.path.normcase(sp) == os.path.normcase(want)
@@ -637,16 +641,16 @@ def test_init_prev_separate_without_station_path_needs_a_station(repo, opcos, sa
 
 @pytest.fixture
 def bare_opcos(repo, tmp_path, monkeypatch, sandbox_home):
-    """OPCOS_WORKSPACES có, `<biến>/voice` CHƯA mang dấu trạm (thư mục trống hoặc chưa có)."""
+    """OPCOS_WORKSPACES có, `đích OpcOS` CHƯA mang dấu trạm (thư mục trống hoặc chưa có)."""
     base = tmp_path / "bare-ws"
-    (base / "voice").mkdir(parents=True)
+    (base / STATION_REL).mkdir(parents=True)
     monkeypatch.setenv("OPCOS_WORKSPACES", str(base))
-    return base / "voice"
+    return base / STATION_REL
 
 
 def test_init_mode_separate_opcos_dir_without_marker_is_suggested_and_confirmed(repo, bare_opcos):
     # Thay `..._uses_default` rồi `..._needs_a_station`: `--mode separate` + OPCOS_WORKSPACES là
-    # `<biến>/voice` (tuyệt đối) kể cả khi thư mục chưa mang dấu; có người thì HỎI xác nhận/đổi.
+    # `đích OpcOS` (tuyệt đối) kể cả khi thư mục chưa mang dấu; có người thì HỎI xác nhận/đổi.
     prompts = []
     res = station.do_init(mode="separate", ask=lambda p: prompts.append(p) or "")
     assert os.path.normcase(res["station"]) == os.path.normcase(str(bare_opcos))
@@ -681,7 +685,7 @@ def test_init_mode_separate_relative_opcos_is_absolute(repo, tmp_path, monkeypat
     monkeypatch.setenv("OPCOS_WORKSPACES", "rel-ws")
     res = station.do_init(mode="separate", non_interactive=True, dry_run=True)
     assert os.path.isabs(res["station"])
-    assert os.path.normcase(res["station"]) == os.path.normcase(str(tmp_path / "rel-ws" / "voice"))
+    assert os.path.normcase(res["station"]) == os.path.normcase(str(tmp_path / "rel-ws" / STATION_REL))
 
 
 def test_init_prev_separate_ignores_the_unmarked_opcos_dir(repo, bare_opcos):
@@ -713,7 +717,7 @@ def test_venv_commands_weights_size_is_measured_value(tmp_path):
 # ── thay ba test khoá hành vi cũ (`--yes`/không người có biến ra trạm OpcOS) ───────────────────────────
 
 def test_init_yes_with_opcos_var_builds_the_opcos_station(repo, opcos, sandbox_home, capsys):
-    """`--yes` + OPCOS_WORKSPACES ⇒ `<biến>/voice`, no question."""
+    """`--yes` + OPCOS_WORKSPACES ⇒ `đích OpcOS`, no question."""
     res = station.do_init(yes=True, ask=never_ask)
     assert res["mode"] == "separate"
     assert os.path.normcase(res["station"]) == os.path.normcase(str(opcos))
@@ -723,11 +727,11 @@ def test_init_yes_with_opcos_var_builds_the_opcos_station(repo, opcos, sandbox_h
 
 
 def test_init_yes_builds_the_opcos_station_even_when_the_dir_has_no_marker(repo, tmp_path, monkeypatch, sandbox_home, capsys):
-    """`--yes` with an unmarked `<biến>/voice` directory ⇒ the station is built there, plus one line."""
-    (tmp_path / "bare-ws" / "voice").mkdir(parents=True)
+    """`--yes` with an unmarked `đích OpcOS` directory ⇒ the station is built there, plus one line."""
+    (tmp_path / "bare-ws" / STATION_REL).mkdir(parents=True)
     monkeypatch.setenv("OPCOS_WORKSPACES", str(tmp_path / "bare-ws"))
     res = station.do_init(yes=True, ask=never_ask)
-    want = tmp_path / "bare-ws" / "voice"
+    want = tmp_path / "bare-ws" / STATION_REL
     assert res["mode"] == "separate" and os.path.normcase(res["station"]) == os.path.normcase(str(want))
     assert (want / "station.json").is_file() and not (repo / "workspaces").exists()
     err = capsys.readouterr().err

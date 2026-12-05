@@ -6,7 +6,7 @@ repo chỉ chứa mã. Có HAI chế độ cài (F17):
 
     embedded   trạm = <repo>/workspaces/ (gitignore), secret ở <repo>/.env — "mở một folder là
                thấy hết". MẶC ĐỊNH và là KHUYẾN NGHỊ cho người dùng mới.
-    separate   trạm ngoài repo (đường do người dùng chỉ; cài cạnh OpcOS thì <OPCOS_WORKSPACES>/voice),
+    separate   trạm ngoài repo (đường do người dùng chỉ hoặc do bộ phân giải OpcOS trả về),
                secret ở kho secret riêng của máy — cho người dùng nhiều máy, repo public của chính
                mình, nhiều repo chia sẻ trạm.
 
@@ -57,7 +57,7 @@ Chọn chỗ đặt TRẠM GIỌNG (nơi chứa venv engine, giọng của bạn
               `voice-studio update`; và nhớ `voice-studio backup`.
       Chọn khi: một máy, muốn dùng được ngay, không rành kỹ thuật.
 
-  [2] separate — trạm ngoài repo (bạn chỉ đường; hoặc trạm OpcOS nếu OPCOS_WORKSPACES có trạm)
+  [2] separate — trạm ngoài repo (bạn chỉ đường hoặc dùng trạm do OpcOS xác định)
       Là gì : trạm ở thư mục riêng; bí mật ở kho secret của máy ({kho}).
       Lợi   : repo luôn sạch (an toàn khi repo là bản public của chính bạn); nhiều máy /
               nhiều repo dùng chung một trạm; cập nhật repo không đụng dữ liệu.
@@ -69,10 +69,10 @@ Sau này đổi ý được: `voice-studio migrate --to separate`.
 
 STATION_ASK_PATH = ("Nơi đặt trạm separate (đường dẫn; thư mục chưa có hoặc đang trống; "
                     "Enter để thôi): ")
-STATION_CONFIRM = ("Trạm sẽ đặt ở {path} (OPCOS_WORKSPACES/voice). "
+STATION_CONFIRM = ("Trạm sẽ đặt ở {path} (do OpcOS xác định). "
                    "Enter để nhận, hoặc gõ đường khác: ")
 NEED_STATION = ("chế độ separate cần chỉ rõ nơi đặt trạm: chạy lại với --station DIR (hoặc đặt "
-                "OPCOS_WORKSPACES để dùng <biến>/voice).")
+                "OPCOS_ROOT hoặc OPCOS_WORKSPACES để hỏi đích trạm OpcOS).")
 # Gõ lựa chọn TRẦN ở câu nhận đường (câu này nhận ĐƯỜNG, không nhận "1"/"2") ⇒ mã 2, không tạo `<cwd>/1`.
 STATION_CONFIRM_REJECT = ("1", "2", "embedded", "separate")
 # Trạm nhúng cũ có dữ liệu, chưa ghi lựa chọn, máy có OPCOS_WORKSPACES: dữ liệu có sẵn thắng biến.
@@ -285,13 +285,12 @@ def _ask_path_console(prompt):
     return input()
 
 
-def _reject_bare_choice(typed):
+def _reject_bare_choice(typed, oc):
     """Câu nhận ĐƯỜNG mà người dùng gõ `1`/`2`/`embedded`/`separate` ⇒ mã 2 (không tạo thư mục `<cwd>/1`)."""
     if typed.strip().lower() in STATION_CONFIRM_REJECT:
-        oc = _env.opcos_dir()
         raise ContractError(
             f"câu này nhận ĐƯỜNG DẪN, không nhận lựa chọn {typed.strip()!r}. Enter = {oc} "
-            "(OPCOS_WORKSPACES/voice); gõ đường khác để dùng nơi khác; muốn trạm trong repo: "
+            "(do OpcOS xác định); gõ đường khác để dùng nơi khác; muốn trạm trong repo: "
             "chạy lại với --mode embedded. Chưa ghi gì.")
 
 
@@ -302,32 +301,30 @@ def _after_drive(path):
 
 
 def _opcos_target():
-    """`<OPCOS_WORKSPACES>/voice` tuyệt đối, hoặc None khi biến vắng. Biến (hay một thư mục cha của nó) hoặc
-    `<biến>/voice` là một FILE ⇒ ContractError nêu TÊN BIẾN, trước mọi `makedirs` (lỗi hợp đồng của người gọi)."""
+    """Kiểm tra gốc workspaces nếu có, rồi hỏi OpcOS đích trạm trước khi ghi."""
     base = _env.opcos_base()
-    if not base:
-        return None
-    bad = '"' if '"' in base else (next((c for c in '<>|?*' if c in _after_drive(base)), None) if os.name == "nt" else None)
-    if bad:
+    if base:
+        bad = '"' if '"' in base else (next((c for c in '<>|?*' if c in _after_drive(base)), None) if os.name == "nt" else None)
+        if bad:
+            raise ContractError(
+                f"OPCOS_WORKSPACES có ký tự không hợp lệ trong đường dẫn ({bad!r}): {base}. Đặt lại biến là một đường "
+                "thư mục thuần, không kèm dấu nháy, hoặc chạy lại với --station DIR. Chưa ghi gì.")
+        if _env.has_marker(base):
+            raise ContractError(
+                f"OPCOS_WORKSPACES trỏ vào chính một trạm ({base}); biến phải là thư mục CHA chứa các trạm. Đặt lại "
+                f"biến, hoặc dùng --station {base}. Chưa ghi gì.")
+        probe = base
+        while not os.path.exists(probe) and os.path.dirname(probe) != probe:
+            probe = os.path.dirname(probe)
+        if os.path.exists(probe) and not os.path.isdir(probe):
+            raise ContractError(
+                f"OPCOS_WORKSPACES trỏ vào một FILE, không phải thư mục: {probe}. Đặt lại biến trỏ vào một "
+                "thư mục (hoặc bỏ biến), hoặc chạy lại với --station DIR. Chưa ghi gì.")
+    oc = _env.opcos_dir()
+    if oc and os.path.exists(oc) and not os.path.isdir(oc):
         raise ContractError(
-            f"OPCOS_WORKSPACES có ký tự không hợp lệ trong đường dẫn ({bad!r}): {base}. Đặt lại biến là một đường "
-            "thư mục thuần, không kèm dấu nháy, hoặc chạy lại với --station DIR. Chưa ghi gì.")
-    if _env.has_marker(base):
-        raise ContractError(
-            f"OPCOS_WORKSPACES trỏ vào chính một trạm ({base}); biến phải là thư mục CHA chứa các trạm. Đặt lại "
-            f"biến, hoặc dùng --station {base}. Chưa ghi gì.")
-    probe = base
-    while not os.path.exists(probe) and os.path.dirname(probe) != probe:
-        probe = os.path.dirname(probe)
-    if os.path.exists(probe) and not os.path.isdir(probe):
-        raise ContractError(
-            f"OPCOS_WORKSPACES trỏ vào một FILE, không phải thư mục: {probe}. Đặt lại biến trỏ vào một "
-            "thư mục (hoặc bỏ biến), hoặc chạy lại với --station DIR. Chưa ghi gì.")
-    oc = os.path.join(base, "voice")
-    if os.path.exists(oc) and not os.path.isdir(oc):
-        raise ContractError(
-            f"OPCOS_WORKSPACES/voice là một FILE, không phải thư mục: {oc}. Đổi tên/xoá file đó (hoặc "
-            "đặt lại OPCOS_WORKSPACES), hoặc chạy lại với --station DIR. Chưa ghi gì.")
+            f"đích trạm OpcOS là một FILE, không phải thư mục: {oc}. Kiểm cấu hình OPCOS_WORKSPACES "
+            "hoặc chạy lại với --station DIR. Chưa ghi gì.")
     return oc
 
 
@@ -367,18 +364,17 @@ def choose_mode(station=None, mode=None, yes=False, ask=None, non_interactive=Fa
     Thứ tự ưu tiên:
 
         --station → biến trạm riêng → lựa chọn đã ghi → --mode (embedded: trạm nhúng; separate: đã dấu ? dùng :
-        có người ? 1 câu : dựng + 1 dòng) → máy có OPCOS_WORKSPACES?
+        có người ? 1 câu : dựng + 1 dòng) → máy có OPCOS_ROOT hoặc OPCOS_WORKSPACES?
             không ─ có người ? bảng [1]/[2] : (--yes ? trạm nhúng : mã 2)
             có ──── trạm nhúng đã mang dấu, chưa ghi lựa chọn ⇒ GIỮ (--yes/không người/Enter/EOF) hoặc, có người
                     gõ `chuyen`, trả cờ `then_migrate` (hàm này không dời gì)
-                    · `--yes` / không người / không terminal ⇒ `<biến>/voice` (đã dấu ? dùng thẳng : dựng + 1 dòng)
-                    · có người ⇒ 1 câu nhận đường: Enter = `<biến>/voice`; đường ⇒ dùng đường đó; `1`/`2`/
+                    · `--yes` / không người / không terminal ⇒ đích OpcOS (đã dấu ? dùng thẳng : dựng + 1 dòng)
+                    · có người ⇒ 1 câu nhận đường: Enter = đích OpcOS; đường ⇒ dùng đường đó; `1`/`2`/
                       `embedded`/`separate` ⇒ mã 2; EOF ⇒ như `--yes` (không có người); Ctrl+C ⇒ lan ra
                       (`contract.run` đổi thành mã 2)
 
     `non_interactive` = người gọi TỰ KHAI "không có ai ngồi đây". Nó KHÔNG có nghĩa là "cứ đoán hộ tôi":
-    khi máy KHÔNG đặt OPCOS_WORKSPACES, thiếu `--yes`/`--mode`/`--station` thì vẫn là mã 2 (đoán ở đây là dựng
-    trạm sai chỗ). Khi máy có OPCOS_WORKSPACES thì chỗ đặt đã biết — trạm OpcOS `<biến>/voice`.
+    khi cài riêng, thiếu `--yes`/`--mode`/`--station` thì vẫn là mã 2 (đoán ở đây là dựng trạm sai chỗ).
     """
     repo = _env.repo_root()
     from_prev = False                    # chế độ lấy từ studio.local.json — không đề xuất trạm OpcOS
@@ -404,28 +400,29 @@ def choose_mode(station=None, mode=None, yes=False, ask=None, non_interactive=Fa
             mode, why = prev, "studio.local.json (lần chọn trước)"
             from_prev = True
         else:
-            if repo and _env.opcos_base():
+            configured = _env.opcos_configured()
+            if repo and configured:
                 kept = _keep_old_station(repo, ask, default_ask, interactive)
                 if kept is not None:
                     return kept
             if yes:
-                if _env.opcos_base():
-                    mode, why = "separate", "--yes + OPCOS_WORKSPACES"
+                if configured:
+                    mode, why = "separate", "--yes + cấu hình OpcOS"
                 else:
                     mode, why = "embedded", "--yes (nhận khuyến nghị)"
             elif ask is None and (non_interactive or not _stdin_is_tty()):
-                if not _env.opcos_base():
+                if not configured:
                     contract.log(CHOICE_TABLE)
                     raise ContractError(
                         "cần người dùng chọn chế độ cài. Agent: trình bảng trên cho người dùng, "
                         "rồi chạy lại với --mode embedded|separate, hoặc --station <đường> (trạm ngoài repo), "
-                        "hoặc --yes (nhận trạm nhúng khi máy không đặt OPCOS_WORKSPACES).")
-                mode, why = "separate", "không có người trả lời + OPCOS_WORKSPACES"
+                        "hoặc --yes (nhận trạm nhúng khi cài riêng).")
+                mode, why = "separate", "không có người trả lời + cấu hình OpcOS"
             else:
                 ask = ask or _ask_console
-                oc = _opcos_target()     # cài cạnh OpcOS: `<OPCOS_WORKSPACES>/voice`, dù chưa là trạm
+                oc = _opcos_target()
                 if oc:
-                    # Một câu duy nhất: Enter nhận `<biến>/voice`, hoặc gõ đường khác.
+                    # Một câu duy nhất: Enter nhận đích OpcOS, hoặc gõ đường khác.
                     eof = False
                     try:
                         typed = _unquote((_ask_path_console if default_ask else ask)(
@@ -433,13 +430,13 @@ def choose_mode(station=None, mode=None, yes=False, ask=None, non_interactive=Fa
                     except EOFError:     # Windows `< NUL`: isatty() = True nhưng hết dữ liệu = không có người
                         typed, eof = "", True
                     if typed:
-                        _reject_bare_choice(typed)
+                        _reject_bare_choice(typed, oc)
                         return Choice("separate", _env._expand(typed), "người dùng chỉ đường trạm")
                     if eof:
-                        contract.log(f"[init] separate: dùng {oc} (OPCOS_WORKSPACES/voice). "
+                        contract.log(f"[init] separate: dùng {oc} (cấu hình OPCOS_ROOT/OPCOS_WORKSPACES). "
                                      "Muốn nơi khác: --station <đường>.")
                         return Choice("separate", oc, f"hết dữ liệu ở câu hỏi (không có người): {oc}")
-                    return Choice("separate", oc, f"người dùng nhận OPCOS_WORKSPACES/voice: {oc}")
+                    return Choice("separate", oc, f"người dùng nhận đích OpcOS: {oc}")
                 # [1] in ĐƯỜNG THẬT sẽ dùng (không để người đọc tự đoán `<repo>`)
                 table = CHOICE_TABLE.replace(
                     "<repo>/workspaces/",
@@ -451,7 +448,7 @@ def choose_mode(station=None, mode=None, yes=False, ask=None, non_interactive=Fa
                     raise ContractError(
                         "không đọc được lựa chọn (stdin không có người). Agent: trình bảng lựa chọn cho "
                         "người dùng, rồi chạy lại với --mode embedded|separate, hoặc --station <đường> (trạm "
-                        "ngoài repo), hoặc --yes (nhận trạm nhúng khi máy không đặt OPCOS_WORKSPACES).")
+                        "ngoài repo), hoặc --yes (nhận trạm nhúng khi cài riêng).")
                 if ans in ("", "1", "embedded"):
                     mode = "embedded"
                 elif ans in ("2", "separate"):
@@ -469,10 +466,9 @@ def choose_mode(station=None, mode=None, yes=False, ask=None, non_interactive=Fa
         return Choice("embedded", _env.embedded_station(repo)[0], why)
     if from_prev:
         raise ContractError(NEED_STATION)
-    suggest = _opcos_target()            # kiểm biến trước khi nhận `<biến>/voice` đã mang dấu
-    oc = _env.opcos_station()
-    if oc:
-        return Choice("separate", oc, f"trạm OpcOS: OPCOS_WORKSPACES đã đặt và {oc} là một trạm")
+    suggest = _opcos_target()
+    if _env.has_marker(suggest):
+        return Choice("separate", suggest, f"trạm OpcOS đã có tại {suggest}")
     ask_path = _ask_path_console if default_ask else ask
     if suggest:
         typed = ""
@@ -482,11 +478,11 @@ def choose_mode(station=None, mode=None, yes=False, ask=None, non_interactive=Fa
             except EOFError:
                 typed = ""
         if typed:
-            _reject_bare_choice(typed)
+            _reject_bare_choice(typed, suggest)
             return Choice("separate", _env._expand(typed), "người dùng chỉ đường trạm")
-        contract.log(f"[init] separate: dùng {suggest} (OPCOS_WORKSPACES/voice). "
+        contract.log(f"[init] separate: dùng {suggest} (cấu hình OPCOS_ROOT/OPCOS_WORKSPACES). "
                      "Muốn nơi khác: --station <đường>.")
-        return Choice("separate", suggest, f"OPCOS_WORKSPACES đã đặt: {suggest}")
+        return Choice("separate", suggest, f"đích do OpcOS xác định: {suggest}")
     if interactive:
         try:
             typed = _unquote(ask_path(STATION_ASK_PATH))
@@ -763,10 +759,10 @@ def init_main(argv=None):
     ap.add_argument("--station", help="trạm ngoài repo (chọn separate, không hỏi)")
     ap.add_argument("--mode", choices=MODES, help="chọn chế độ không cần hỏi")
     ap.add_argument("--yes", action="store_true",
-                    help="nhận khuyến nghị, không hỏi: <OPCOS_WORKSPACES>/voice nếu máy đặt biến này "
+                    help="nhận khuyến nghị, không hỏi: dùng đích do OpcOS xác định nếu đặt OPCOS_ROOT hoặc OPCOS_WORKSPACES "
                          "(trừ khi đã có trạm nhúng cũ có dữ liệu: giữ), không thì trạm nhúng trong repo")
     ap.add_argument("--non-interactive", action="store_true",
-                    help="không có ai trả lời: KHÔNG hỏi — máy có OPCOS_WORKSPACES thì dùng <biến>/voice; "
+                    help="không có ai trả lời: KHÔNG hỏi — máy đã cấu hình OpcOS thì dùng đích OpcOS; "
                          "không có thì KHÔNG đoán: thiếu --yes/--mode/--station dừng với mã 2")
     ap.add_argument("--existing", action="store_true",
                     help="nhận một trạm đang chạy: chỉ ghi station.json, không rải file mẫu")
@@ -1181,9 +1177,9 @@ def do_migrate(station=None, ask=None, non_interactive=False):
         raise ContractError(MIGRATE_NEED_STATION)
     ask = ask or _ask_line
     _repo, ws = _migrate_source()
-    suggest = _opcos_target()            # gợi ý duy nhất: `<OPCOS_WORKSPACES>/voice`; không có thì không gợi ý
+    suggest = _opcos_target()
     hint = (f"Gợi ý (Enter để nhận): {suggest}" if suggest
-            else "Không có gợi ý sẵn (OPCOS_WORKSPACES chưa đặt). Enter để thôi.")
+            else "Chưa cấu hình OpcOS. Enter để thôi.")
     try:
         ans = _unquote(ask(MIGRATE_ASK_WHERE.format(ws=ws, hint=hint)))
     except EOFError:

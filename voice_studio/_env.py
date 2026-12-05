@@ -54,13 +54,14 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import unicodedata
 import warnings
 from pathlib import Path
 
 LOCAL_CONFIG = "studio.local.json"
-STATION_NAME = "voice"                   # tên trạm = thư mục con `voice` trong OPCOS_WORKSPACES khi cài cạnh OpcOS
+STATION_REPO_KEY = "agent-voice-studio"
 WORKSPACE = "workspaces"                 # trạm NHÚNG trong repo: chính `<repo>/workspaces` (nhãn nguồn phân giải)
 LEGACY_WORKSPACE = "workspace"           # tên số ít cũ: chỉ còn được NHẬN, không bao giờ được tạo
 STATION_FILE = "station.json"
@@ -247,19 +248,48 @@ def opcos_base():
     return os.path.abspath(os.path.expanduser(base))
 
 
-def opcos_dir(station="voice"):
-    """`<OPCOS_WORKSPACES>/<station>` tuyệt đối, DÙ thư mục đó đã mang dấu trạm hay chưa; biến vắng ⇒ None."""
-    base = opcos_base()
-    return os.path.join(base, station) if base else None
+def opcos_configured():
+    """Có con trỏ OpcOS trong môi trường tiến trình."""
+    return bool(os.environ.get("OPCOS_ROOT", "").strip() or opcos_base())
 
 
-def opcos_station(station="voice"):
-    """Trạm OpcOS `<OPCOS_WORKSPACES>/<station>` nếu biến đặt, khác rỗng và thư mục đó MANG DẤU
-    trạm; không thì None. Chỉ `init`/`doctor` gọi — `resolve_station()` không bao giờ đọc nó.
+def opcos_dir():
+    """Hỏi OpcOS đường đặt trạm, kể cả khi trạm chưa có. Cài riêng trả None."""
+    from .contract import ContractError, StationMissing
 
-    Không tạo, không ghi, không cảnh báo; biến trỏ file thì không có thư mục con → None.
-    """
-    path = opcos_dir(station)
+    root = os.environ.get("OPCOS_ROOT", "").strip()
+    if not root:
+        base = opcos_base()
+        if not base:
+            return None
+        root = os.path.dirname(base)
+    resolver = Path(root).expanduser().absolute() / "system" / "operations" / "lib" / "ws_resolve.py"
+    if not resolver.is_file():
+        raise ContractError(f"WS_BAD_CONFIG: không tìm thấy bộ phân giải trạm OpcOS: {resolver}")
+
+    manifest = Path(__file__).resolve().parents[1] / "workspace.station.json"
+    try:
+        result = subprocess.run(
+            [sys.executable, str(resolver), "station", STATION_REPO_KEY, "--manifest", str(manifest)],
+            capture_output=True, encoding="utf-8", timeout=30,
+            env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+        )
+    except (OSError, subprocess.TimeoutExpired, UnicodeError) as exc:
+        raise ContractError(f"WS_BAD_CONFIG: không chạy được bộ phân giải trạm OpcOS: {exc}") from exc
+    if result.returncode != 0:
+        error = StationMissing if result.returncode == 3 else ContractError
+        raise error(result.stderr or f"WS_BAD_CONFIG: bộ phân giải trạm thoát mã {result.returncode}")
+    if result.stderr:
+        sys.stderr.write(result.stderr)
+    path = result.stdout.rstrip("\r\n")
+    if not path:
+        raise ContractError("WS_BAD_CONFIG: bộ phân giải không trả đường dẫn trạm OpcOS")
+    return path
+
+
+def opcos_station():
+    """Đường OpcOS trả về nếu đã mang dấu trạm, hoặc None khi chưa có trạm."""
+    path = opcos_dir()
     return path if path and has_marker(path) else None
 
 
