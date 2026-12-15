@@ -4,6 +4,14 @@ Mới nhất trước. Mỗi mục là thứ **người dùng** thấy khác đi
 sử git. Số phiên bản ở đây, trong `pyproject.toml`, `voice_studio/__init__.py` và ba manifest
 plugin luôn cùng một số — `tests/test_version_sync.py` đỏ nếu lệch.
 
+## 0.7.2 — 2026-12-15
+
+Bản vá đóng gói và tài liệu.
+
+- Gói cài Python (wheel) mang theo tệp khai trạm `workspace.station.json` (RQ-664).
+- Hàm `station_manifest_path()` ưu tiên tệp khai trạm ở gốc checkout, rồi dùng bản đi kèm gói đã cài.
+- `INSTALL.md` thêm mục «Chạy test» cho Windows và macOS.
+
 ## 0.7.1 — 2026-12-04
 
 Bản vá tài liệu, không đổi lệnh hay hợp đồng `API_VERSION`.

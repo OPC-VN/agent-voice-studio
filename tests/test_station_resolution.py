@@ -9,6 +9,7 @@ HOME giả do conftest dựng (`tmp_path/home`), nên không test nào đọc đ
 """
 import json
 import os
+from pathlib import Path
 
 import pytest
 
@@ -308,6 +309,28 @@ def test_init_rejects_bad_workspace_manifest_before_writing(
     assert "WS_BAD_MANIFEST: " in err
     assert last_json(out)["error"].strip() in err
     assert set(tmp_path.rglob("*")) == before
+
+
+def test_init_passes_packaged_manifest_when_checkout_manifest_is_missing(
+        tmp_path, monkeypatch, capsys, fake_ws_resolver):
+    packaged_manifest = Path(_env.__file__).resolve().parent / "_data" / "workspace.station.json"
+    site_packages = tmp_path / "site-packages"
+    monkeypatch.setattr(_env, "__file__", str(site_packages / "voice_studio" / "_env.py"))
+    monkeypatch.setenv("OPCOS_ROOT", str(tmp_path))
+    workspace_root = tmp_path / "workspaces"
+    monkeypatch.setenv("OPCOS_WORKSPACES", str(workspace_root))
+    assert not (site_packages / "workspace.station.json").exists()
+
+    resolver_dir = fake_ws_resolver().parent
+    with (resolver_dir / "ws_resolve.py").open("a", encoding="utf-8") as script:
+        script.write('\nPath(__file__).with_name("manifest-arg.txt").write_text(manifest, encoding="utf-8")\n')
+
+    rc = cli.main(["init", "--yes", "--dry-run", "--json"])
+
+    out, err = capsys.readouterr()
+    assert rc == 0, err
+    assert same(last_json(out)["station"], workspace_root / STATION_REL)
+    assert same((resolver_dir / "manifest-arg.txt").read_text(encoding="utf-8"), packaged_manifest)
 
 
 def test_init_uses_updated_destination_from_map(repo, tmp_path, monkeypatch, capsys, fake_ws_resolver):
