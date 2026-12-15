@@ -3,7 +3,7 @@
 A voice-production process an AI agent runs end to end: from hours of raw recordings to a
 verified speaking voice whose delivery you control from inside the script.
 
-**[Tiếng Việt](README.vi.md)** · [Guide](GUIDE.md) · [Website](https://ducnguyen.vn/agent-voice-studio/) · MIT
+**[Tiếng Việt](README.vi.md)** · [Guide](GUIDE.md) · [Website](https://opc-os.one/sites/plugins/agent-voice-studio/) · MIT
 
 ---
 
@@ -231,7 +231,7 @@ its output commercially.
 
 **Nguyễn Quang Đức** (Tobi) — founder and CEO of KPIM and co-founder of COMPA Class; Data/AI practitioner and instructor in Vietnam.
 
-Website: https://ducnguyen.vn · GitHub: [@ducnguyen221](https://github.com/ducnguyen221) · Contact: ducnguyen.ams@gmail.com
+Website: https://opc-os.one/ · GitHub: [OPC-VN](https://github.com/OPC-VN) · Contact: ducnguyen.ams@gmail.com
 
 ## Licence
 
