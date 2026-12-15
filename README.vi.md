@@ -3,7 +3,14 @@
 Quy trình sản xuất giọng để một AI agent chạy trọn vẹn: từ hàng giờ ghi âm thô đến một giọng
 đọc đã được kiểm chứng, mà sắc thái do chính kịch bản điều khiển.
 
-**[English](README.md)** · [Hướng dẫn](GUIDE.vi.md) · [Trang giới thiệu](https://ducnguyen.vn/agent-voice-studio/) · MIT
+**[English](README.md)** · [Hướng dẫn](GUIDE.vi.md) · [Trang giới thiệu](https://opc-os.one/sites/plugins/agent-voice-studio/) · MIT
+
+## Bắt đầu trong hệ OpcOS
+
+- **Khi cài tích hợp trong OpcOS:** Đọc và tuân thủ quy tắc OpcOS; thư mục trạm phân giải tự động qua `OPCOS_WORKSPACES` và `workspace.station.json` (`ws-resolve`), tách hẳn dữ liệu khỏi mã nguồn.
+- **Khi cài riêng lẻ (không có OpcOS):** Bỏ qua phần OpcOS, chỉ đọc và làm theo [GUIDE.vi.md](GUIDE.vi.md) cùng cấu trúc trạm độc lập của chính repo này.
+
+[Hướng dẫn chi tiết](GUIDE.vi.md) · [Vai trò hệ sinh thái](ECOSYSTEM.md) · [Tìm hiểu OpcOS](https://opc-os.one/)
 
 ---
 
@@ -212,7 +219,7 @@ phẩm vào mục đích thương mại.
 
 **Nguyễn Quang Đức** (Tobi) — nhà sáng lập, CEO KPIM và đồng sáng lập COMPA Class; chuyên gia Data/AI và giảng viên công nghệ tại Việt Nam.
 
-Website: https://ducnguyen.vn · GitHub: [@ducnguyen221](https://github.com/ducnguyen221) · Liên hệ: ducnguyen.ams@gmail.com
+Website: https://opc-os.one/ · GitHub: [OPC-VN](https://github.com/OPC-VN) · Liên hệ: ducnguyen.ams@gmail.com
 
 ## Giấy phép
 
