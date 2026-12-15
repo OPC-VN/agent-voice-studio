@@ -6,11 +6,16 @@ plugin luôn cùng một số — `tests/test_version_sync.py` đỏ nếu lệc
 
 ## 0.7.2 — 2026-12-15
 
-Bản vá đóng gói và tài liệu.
+Bản cập nhật cách chọn trạm OpcOS, sửa tên profile trên macOS và bổ sung tệp khai trạm cho gói cài.
 
+- Khi cài cạnh OpcOS, `init` lấy đường trạm mặc định từ bộ phân giải trạm của OpcOS (SPR-153).
+  Bản cài OpcOS cần có `ws_resolve.py`. Thiếu tệp này thì báo `WS_BAD_CONFIG`.
+- Trên macOS, khi tra profile bằng tên có dấu ở dạng Unicode NFC hoặc NFD, Studio trả đúng tên thư mục
+  và tên tệp ghi trên đĩa, cho cả trạm mới lẫn kho giọng cũ.
 - Gói cài Python (wheel) mang theo tệp khai trạm `workspace.station.json` (RQ-664).
 - Hàm `station_manifest_path()` ưu tiên tệp khai trạm ở gốc checkout, rồi dùng bản đi kèm gói đã cài.
 - `INSTALL.md` thêm mục «Chạy test» cho Windows và macOS.
+- Trang giới thiệu chuyển sang `opc-os.one`. README chỉ rõ cách bắt đầu khi cài cạnh OpcOS hoặc cài riêng (SPR-156, SPR-207).
 
 ## 0.7.1 — 2026-12-04
 
