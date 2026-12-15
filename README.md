@@ -5,6 +5,13 @@ verified speaking voice whose delivery you control from inside the script.
 
 **[Tiếng Việt](README.vi.md)** · [Guide](GUIDE.md) · [Website](https://opc-os.one/sites/plugins/agent-voice-studio/) · MIT
 
+## Get started in the OpcOS ecosystem
+
+- **Integrated in OpcOS:** Follow OpcOS workspace rules; the working station resolves automatically via `OPCOS_WORKSPACES` and `workspace.station.json` (`ws-resolve`), keeping all working data outside the repository.
+- **Standalone (without OpcOS):** Ignore OpcOS integration and follow [GUIDE.md](GUIDE.md); runtime dependencies and station outputs stay self-contained under your own local station folder.
+
+[User guide](GUIDE.md) · [Ecosystem role](ECOSYSTEM.md) · [Explore OpcOS](https://opc-os.one/)
+
 ---
 
 ## What this is
