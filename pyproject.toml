@@ -42,5 +42,8 @@ voice-studio = "voice_studio.cli:main"
 [tool.setuptools.packages.find]
 include = ["voice_studio*"]
 
+[tool.setuptools.package-data]
+voice_studio = ["_data/*.json"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

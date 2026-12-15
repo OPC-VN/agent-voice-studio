@@ -58,6 +58,7 @@ import subprocess
 import sys
 import unicodedata
 import warnings
+from importlib.resources import files
 from pathlib import Path
 
 LOCAL_CONFIG = "studio.local.json"
@@ -253,6 +254,14 @@ def opcos_configured():
     return bool(os.environ.get("OPCOS_ROOT", "").strip() or opcos_base())
 
 
+def station_manifest_path() -> Path:
+    """Ưu tiên tệp khai trạm của checkout, rồi dùng bản đi kèm gói đã cài."""
+    checkout_manifest = Path(__file__).resolve().parents[1] / "workspace.station.json"
+    if checkout_manifest.is_file():
+        return checkout_manifest
+    return Path(files("voice_studio") / "_data" / "workspace.station.json")
+
+
 def opcos_dir():
     """Hỏi OpcOS đường đặt trạm, kể cả khi trạm chưa có. Cài riêng trả None."""
     from .contract import ContractError, StationMissing
@@ -267,7 +276,7 @@ def opcos_dir():
     if not resolver.is_file():
         raise ContractError(f"WS_BAD_CONFIG: không tìm thấy bộ phân giải trạm OpcOS: {resolver}")
 
-    manifest = Path(__file__).resolve().parents[1] / "workspace.station.json"
+    manifest = station_manifest_path()
     try:
         result = subprocess.run(
             [sys.executable, str(resolver), "station", STATION_REPO_KEY, "--manifest", str(manifest)],

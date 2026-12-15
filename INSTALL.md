@@ -169,6 +169,16 @@ bản sao ở [`docs/INSTALL.md` mục 3](docs/INSTALL.md#3-cài-package---e-hay
 dành cho xưởng Windows chạy lịch có trạm giọng riêng**; máy embedded (giọng nằm trong venv của repo
 video, kể cả Mac chạy launchd) luôn `-e`. Hỏi người dùng máy này thuộc loại nào, đừng tự đoán.
 
+### Chạy test
+
+Chạy ở gốc repo bằng `.venv` đã cài thêm tùy chọn `[test]`.
+
+- Windows dùng `.venv\Scripts\python.exe -m pytest -q`.
+- macOS dùng `.venv/bin/python -m pytest -q`.
+
+Chạy bằng Python hệ thống thiếu `soundfile` sẽ làm nhiều test thất bại vì gói cần thư viện này
+và đã khai nó trong `dependencies`.
+
 ## 6. Dựng trạm giọng — người dùng chọn
 
 ```bash

@@ -285,14 +285,16 @@ def opcos_manifest(repo, monkeypatch):
 @pytest.mark.parametrize("field,value", [
     (None, None), ("version", "1"), ("repo_key", "other-repo"),
     ("station_env", "WS_OTHER_REPO"), ("area_id", "other-area"),
-], ids=["missing", "version-type", "repo-key", "station-env", "area-id"])
+], ids=["missing-from-both", "version-type", "repo-key", "station-env", "area-id"])
 def test_init_rejects_bad_workspace_manifest_before_writing(
         field, value, opcos_manifest, tmp_path, monkeypatch, capsys, fake_ws_resolver):
     workspace_root = tmp_path / "workspaces"
     fake_ws_resolver()
     monkeypatch.setenv("OPCOS_ROOT", str(tmp_path))
     monkeypatch.setenv("OPCOS_WORKSPACES", str(workspace_root))
-    if field is not None:
+    if field is None:
+        monkeypatch.setattr(_env, "files", lambda _: tmp_path / "package" / "voice_studio")
+    else:
         declaration = {"version": 1, "repo_key": "agent-voice-studio",
                        "station_env": "WS_AGENT_VOICE_STUDIO", "area_id": "voice"}
         declaration[field] = value
