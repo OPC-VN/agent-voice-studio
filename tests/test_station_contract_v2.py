@@ -83,6 +83,22 @@ def test_cached_checkout_has_no_standalone(cache, tmp_path, monkeypatch, capsys)
     assert not (repo / "workspaces").exists()
 
 
+@pytest.mark.parametrize("source", ["--station", "WS_AGENT_VOICE_STUDIO"])
+def test_rejects_install_cache_as_station_target(source, tmp_path, monkeypatch, capsys):
+    target = tmp_path / ".claude/plugins/cache/fixture/station"
+    target.mkdir(parents=True)
+    args = ["doctor", "--json"]
+    if source == "--station":
+        args.extend(["--station", str(target)])
+    else:
+        monkeypatch.setenv(source, str(target))
+
+    assert cli.main(args) == 3
+    result = last_json(capsys.readouterr().out)
+    assert result["code"] == 3
+    assert result["error"].startswith("WS_STATION_UNSET:")
+
+
 @pytest.mark.parametrize("stdout", [
     "relative\n",
     "multiple",
@@ -143,6 +159,20 @@ def test_mutated_station_contract(tmp_path, monkeypatch, mutation, error, label)
     with pytest.raises(error, match=label):
         _env.resolve_slot("music")
     assert not (tmp_path / "music").exists()
+
+
+def test_undeclared_slot_exits_three(tmp_path, monkeypatch):
+    path = tmp_path / MANIFEST.name
+    doc = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    del doc["slots"]["archive"]
+    dump(path, doc)
+    monkeypatch.setattr(_env, "station_manifest_path", lambda: path)
+    monkeypatch.setenv(_env.STATION_ENV, str(tmp_path))
+    (tmp_path / "archive").mkdir()
+
+    with pytest.raises(StationMissing, match="^WS_SLOT_MISSING: chưa khai slot archive$") as exc:
+        _env.resolve_slot("archive")
+    assert exc.value.code == 3
 
 
 def test_slot_precedence_and_legacy_keys(tmp_path, monkeypatch):
