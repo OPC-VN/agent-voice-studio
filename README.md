@@ -7,7 +7,7 @@ verified speaking voice whose delivery you control from inside the script.
 
 ## Get started in the OpcOS ecosystem
 
-- **Integrated in OpcOS:** Follow OpcOS workspace rules; the working station resolves automatically via `OPCOS_WORKSPACES` and `workspace.station.json` (`ws-resolve`), keeping all working data outside the repository.
+- **Integrated in OpcOS:** The OpcOS resolver uses `workspace.station.json` to locate the station and keep working data outside the repository.
 - **Standalone (without OpcOS):** Ignore OpcOS integration and follow [GUIDE.md](GUIDE.md); runtime dependencies and station outputs stay self-contained under your own local station folder.
 
 [User guide](GUIDE.md) · [Ecosystem role](ECOSYSTEM.md) · [Explore OpcOS](https://opc-os.one/)
@@ -103,7 +103,11 @@ Choose `separate` when you work across machines, are comfortable with the techni
 this repository is your own public fork. With nobody to answer (CI, a scheduled task) and `OPCOS_WORKSPACES` unset, `init`
 prints that table and **exits with code 2 without writing a byte** — an installing agent must
 show the table to the user instead of choosing silently. When `OPCOS_WORKSPACES` is set the
-place is already known: `--yes` (or running unattended) builds `<variable>/voice`.
+OpcOS resolver supplies the destination for `--yes` and unattended setup.
+
+Use `voice-studio doctor` to see the station and its source. From a plugin checkout,
+`python "<plugin root>/scripts/station_resolve.py" slot profiles` prints the profile directory.
+The `music` and `out` slots locate the background music library and output directory.
 
 `embedded` means clone-and-run: `init` lays down the station tree and copies `.env.example`
 to `<repo>/.env` for you to fill in. Both `workspaces/` and `.env` are blocked by

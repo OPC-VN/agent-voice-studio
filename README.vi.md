@@ -7,7 +7,7 @@ Quy trình sản xuất giọng để một AI agent chạy trọn vẹn: từ h
 
 ## Bắt đầu trong hệ OpcOS
 
-- **Khi cài tích hợp trong OpcOS:** Đọc và tuân thủ quy tắc OpcOS; thư mục trạm phân giải tự động qua `OPCOS_WORKSPACES` và `workspace.station.json` (`ws-resolve`), tách hẳn dữ liệu khỏi mã nguồn.
+- **Khi cài tích hợp trong OpcOS:** Bộ phân giải OpcOS dùng `workspace.station.json` để tìm trạm và giữ dữ liệu ngoài mã nguồn.
 - **Khi cài riêng lẻ (không có OpcOS):** Bỏ qua phần OpcOS, chỉ đọc và làm theo [GUIDE.vi.md](GUIDE.vi.md) cùng cấu trúc trạm độc lập của chính repo này.
 
 [Hướng dẫn chi tiết](GUIDE.vi.md) · [Vai trò hệ sinh thái](ECOSYSTEM.md) · [Tìm hiểu OpcOS](https://opc-os.one/)
@@ -93,7 +93,11 @@ không phải đặt biến môi trường nào. Chọn `separate` khi anh dùng
 hoặc repo này là bản public của chính anh. Không có ai trả lời (CI, lịch chạy) và máy chưa đặt
 `OPCOS_WORKSPACES` thì `init` in bảng đó ra rồi **thoát mã 2 mà chưa ghi byte nào** — agent cài
 phải đưa bảng cho người dùng xem, không tự chọn im lặng. Máy đã đặt `OPCOS_WORKSPACES` thì chỗ đặt
-đã biết: `--yes` hay chạy không người dựng trạm `<biến>/voice`.
+do OpcOS phân giải khi dùng `--yes` hoặc chạy không người.
+
+`voice-studio doctor` in đường dẫn và nguồn trạm. Từ bản plugin, chạy
+`python "<gốc plugin>/scripts/station_resolve.py" slot profiles` để lấy kho giọng.
+Ô `music` là thư viện nhạc nền, ô `out` là thư mục đầu ra.
 
 Chế độ `embedded` là "clone là chạy": `init` dựng sẵn cây trạm và chép `.env.example` thành
 `<repo>/.env` cho anh điền. Cả `workspaces/` lẫn `.env` đều bị `.gitignore` chặn và hook

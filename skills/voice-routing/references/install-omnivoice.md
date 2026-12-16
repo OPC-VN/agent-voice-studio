@@ -106,19 +106,19 @@ Thử cả chuỗi không cần ghi âm ai: làm theo `profiles/_example/README.
 
 ## Biến môi trường
 
-Chế độ `embedded` không cần đặt biến nào. Chế độ `separate` nên đặt `VOICE_STATION` ở mức người
+Chế độ `embedded` không cần đặt biến nào. Chế độ `separate` nên đặt `WS_AGENT_VOICE_STUDIO` ở mức người
 dùng (mọi harness, shell, lịch chạy đều thừa hưởng):
 
 ```powershell
-setx VOICE_STATION "<đường trạm>"
+setx WS_AGENT_VOICE_STUDIO "<đường trạm>"
 ```
 ```bash
-echo 'export VOICE_STATION=<đường trạm>' >> ~/.zshrc
+echo 'export WS_AGENT_VOICE_STUDIO="<đường trạm>"' >> ~/.zshrc
 ```
 
 | Biến | Nghĩa | Mặc định |
 |---|---|---|
-| `VOICE_STATION` | gốc trạm giọng | theo thứ tự trong `docs/WORKSPACE.md` |
+| `WS_AGENT_VOICE_STUDIO` | gốc trạm giọng | theo thứ tự trong `docs/WORKSPACE.md` |
 | `OMNIVOICE_DIR` | **tên cũ** — trỏ thư mục engine (`<trạm>/omnivoice`); vẫn đọc được, `doctor` nhắc đổi | — |
 | `VOICES_DIR` | kho PHẲNG kiểu cũ (trạm đã có `profiles/` không cần) | `<trạm>/omnivoice/voices` |
 | `VOICE_DEFAULT_PROFILE` | profile mặc định khi `station.json: default_profile` / `_default.txt` không chọn | — |

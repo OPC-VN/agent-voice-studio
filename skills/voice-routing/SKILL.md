@@ -79,11 +79,18 @@ Pipeline khác gọi `speak`/`narrate` với `--json`: đọc **mã thoát** (`0
 
 ## Đồ đạc nằm ở đâu
 
-Engine, kho giọng và bản ghi là **của bạn**, sống ở *trạm giọng* ngoài git: `<repo>/workspaces/`
-(chế độ `embedded`, mặc định — cũng là trạm khi không đặt biến nào) hoặc thư mục người dùng
-chỉ (chế độ `separate`, đặt `VOICE_STATION`). Repo chỉ giữ phương pháp và
-mã. Giữ nguyên như vậy: audio không bao giờ được vào repo — `.gitignore` chặn cả họ audio mặc
-định, và hook `pre-commit` của chế độ embedded chặn `workspaces/` lẫn `.env`.
+Kho giọng và bản ghi sống ở *trạm giọng* ngoài git. Tra ô cần dùng từ gốc plugin, rồi dùng
+đường dẫn được in ra:
+
+```text
+python "<gốc plugin>/scripts/station_resolve.py" slot profiles
+python "<gốc plugin>/scripts/station_resolve.py" slot music
+python "<gốc plugin>/scripts/station_resolve.py" slot out
+```
+
+Với trạm cũ, lấy gốc từ `voice-studio doctor --json` và truyền thêm `--station "<gốc trạm>"`.
+Chế độ `separate` dùng `WS_AGENT_VOICE_STUDIO` để chọn gốc trạm. Repo chỉ giữ mã và phương pháp.
+Hook `pre-commit` của chế độ embedded chặn `workspaces/` và `.env`.
 
 Khi cài cho người khác: `voice-studio init` sẽ hỏi chế độ. **Agent phải trình bảng lựa chọn cho
 người dùng và chờ họ chọn** (khuyến nghị `embedded`), không tự chọn im lặng. Máy đã có trạm

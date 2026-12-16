@@ -14,7 +14,8 @@ chưa đủ. `[NOT_CHECKED]` **không phải lỗi**: doctor nói thẳng điề
 
 | Doctor báo | Nguyên nhân | Sửa |
 |---|---|---|
-| `[FAIL] station (chưa xác định)` | cài dạng wheel (không có repo) và chưa đặt `VOICE_STATION` | đặt `VOICE_STATION=<thư mục trạm>` rồi `voice-studio init --station <thư mục đó>` |
+| `WS_STATION_UNSET` | bản cài wheel hoặc cache plugin chưa tìm được trạm | đặt `WS_AGENT_VOICE_STUDIO=<thư mục trạm>` rồi `voice-studio init --station <thư mục đó>` |
+| `WS_STALE_LEGACY_ENV` | `VOICE_STATION` hoặc `OMNIVOICE_DIR` trỏ tới thư mục đã mất | đặt `WS_AGENT_VOICE_STUDIO` tới gốc trạm hiện tại |
 | `[FAIL] station <đường>` | trạm chưa dựng | `voice-studio init` |
 | `[FAIL] voices` (trạm kiểu cũ) | trạm có nhưng thiếu kho phẳng `omnivoice/voices/` | `voice-studio init` (trạm kiểu mới: kiểm `profiles/` bằng `[PASS] profiles`) (chạy lại an toàn, không đè gì) |
 | `[FAIL] torch` / `omnivoice` | đang chạy bằng python không có engine | gọi bằng python của **venv engine** (`<trạm>/omnivoice/.venv`; máy có OpcOS: `$OPCOS_RUNTIME/venvs/agent-voice-studio/omnivoice`), hoặc cài engine theo [install-omnivoice.md](../skills/voice-routing/references/install-omnivoice.md) |
@@ -37,7 +38,7 @@ Trạm nằm ở đâu khi không đặt gì: `<repo>/workspaces/`. Thứ tự t
 ## Biến còn đặt lệch cây mới — `[WARN] env-omnivoice-dir` · `env-voice-bgm-dir` · `env-voice-studio-work` · `env-voices-dir`
 
 Trạm đã dùng `profiles/` mà máy còn đặt `OMNIVOICE_DIR`, `VOICE_BGM_DIR`, `VOICE_STUDIO_WORK` hoặc `VOICES_DIR` trỏ chỗ cũ:
-lệnh có thể đọc/ghi nhạc, chỗ đào clip, kho phẳng ở chỗ cũ. Gỡ biến (chỉ cần `VOICE_STATION=<gốc trạm>`), mở lại terminal/app.
+lệnh có thể đọc/ghi nhạc, chỗ đào clip, kho phẳng ở chỗ cũ. Gỡ biến, đặt `WS_AGENT_VOICE_STUDIO=<gốc trạm>` và mở lại terminal/app.
 `[WARN] gitignore`: trạm là git mà `.gitignore` chưa chặn raw/lab/products — bản ghi thô sẽ lọt vào git; thêm
 `/profiles/*/raw/`, `/profiles/*/lab/`, `/profiles/*/products/`, `/music/generated/`, `/out/`, `/archive/`
 (hoặc chạy `voice-studio station migrate-layout --apply`, nó tự thêm).
@@ -45,9 +46,9 @@ lệnh có thể đọc/ghi nhạc, chỗ đào clip, kho phẳng ở chỗ cũ.
 ## Tên biến cũ — `[WARN] env-name`
 
 `OMNIVOICE_DIR` là tên cũ, trỏ **thư mục engine** (`<trạm>/omnivoice`), không phải gốc trạm. Vẫn
-đọc được, nhưng đặt `VOICE_STATION=<gốc trạm>` rồi gỡ biến cũ. `NEWS_BGM*` tương tự → `VOICE_BGM*`.
+đọc được. Đặt `WS_AGENT_VOICE_STUDIO=<gốc trạm>` rồi gỡ biến cũ. `NEWS_BGM*` tương tự → `VOICE_BGM*`.
 Không còn thư mục trạm nào ở thư mục cá nhân được tự nhận (bỏ dòng `station-source`): muốn dùng
-trạm ở nơi khác thì đặt `VOICE_STATION` hoặc chạy `voice-studio init --station <đường>` để ghi vào
+trạm ở nơi khác thì đặt `WS_AGENT_VOICE_STUDIO` hoặc chạy `voice-studio init --station <đường>` để ghi vào
 `studio.local.json`. `[WARN] legacy-workspace`: trạm nhúng còn tên số ít `workspace/` — đổi tên thành
 `workspaces/` (không tự dời). `[WARN] opcos-station` chỉ nhắc
 khi `OPCOS_WORKSPACES` có trạm mà bạn chưa dùng — chạy lệnh `init --mode separate --station …` nó in.
