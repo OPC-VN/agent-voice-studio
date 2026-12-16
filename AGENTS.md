@@ -15,9 +15,12 @@ chép skill hay engine sang trạm; không đưa giọng vào repo.
 | Trạm giọng (git bỏ qua) | profile giọng (`profiles/<tên>/voice/`, cạnh `raw/` `lab/` `report/` `products/`; trạm cũ: kho phẳng `omnivoice/voices/`), nhạc nền (`music/`), output nháp (`out/`), đồ cất (`archive/`), `station.json`; venv engine **chỉ khi máy không có OpcOS** |
 | Runtime OpcOS (máy có OpcOS) | venv engine `$OPCOS_RUNTIME/venvs/agent-voice-studio/omnivoice`, venv dọn giọng `…/sep`, `…/cv`; mô hình dọn giọng `$OPCOS_RUNTIME/engines/agent-voice-studio/clean` |
 
-Trạm nằm ở đâu — mọi lệnh dùng chung một thứ tự (chi tiết `docs/WORKSPACE.md`):
-`VOICE_STATION` → `studio.local.json` do `init` ghi → **mặc định `<repo>/workspaces/`** (bị git bỏ
-qua). Chưa biết trạm ở đâu thì chạy `voice-studio doctor`, dòng `station` ghi đường và nguồn.
+Trạm nằm ở đâu — mọi lệnh dùng chung một thứ tự (chi tiết `docs/WORKSPACE.md`, mục «Thứ tự tìm
+trạm»): `--station` → biến `WS_AGENT_VOICE_STUDIO` → pháp nhân được chọn → tên cũ `VOICE_STATION`
+hoặc thư mục cha của `OMNIVOICE_DIR` (đang bỏ dần; trỏ tới thư mục đã mất thì `voice-studio` dừng
+`WS_STALE_LEGACY_ENV`) → `studio.local.json` do `init` ghi → trạm OpcOS (bộ phân giải dùng chung) →
+`<repo>/workspaces/` trong checkout Git (bị git bỏ qua). Chưa biết trạm ở đâu thì chạy
+`voice-studio doctor`, dòng `station` ghi đường và nguồn.
 
 Máy có OpcOS: venv và mô hình engine do `opcos-runtime ensure --repo-dir <repo>` dựng theo
 `opcos-runtime.json`, cài **sao chép** (sửa mã repo xong chạy lại `ensure --upgrade`). **Không tạo venv
