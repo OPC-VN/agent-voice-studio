@@ -6,7 +6,7 @@ plugin luôn cùng một số — `tests/test_version_sync.py` đỏ nếu lệc
 
 ## 0.8.1 — 2026-12-16
 
-- `AGENTS.md` nêu đúng thứ tự tìm trạm v2 như `docs/WORKSPACE.md`: `--station`, `WS_AGENT_VOICE_STUDIO`, pháp nhân, tên cũ `VOICE_STATION` hoặc cha của `OMNIVOICE_DIR`, `studio.local.json`, trạm OpcOS, rồi `<repo>/workspaces/`. Mã không đổi (RQ-851).
+- `AGENTS.md` nêu đúng thứ tự tìm trạm v2 như `docs/WORKSPACE.md`: `--station`, `WS_AGENT_VOICE_STUDIO`, pháp nhân, tên cũ `VOICE_STATION` hoặc `OMNIVOICE_DIR` (`voice-studio` lấy thư mục cha, `scripts/station_resolve.py` hiện lấy nguyên đường), `studio.local.json`, trạm OpcOS, rồi `<repo>/workspaces/`. Mã không đổi (RQ-851).
 
 ## 0.8.0 — 2026-12-16
 
