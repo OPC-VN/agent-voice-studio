@@ -79,12 +79,18 @@ git mà đường dẫn trong `.env` trỏ tới (ở `separate`: `~/.secret/voi
 ### Thứ tự tìm trạm (mọi lệnh dùng chung một hàm)
 
 ```
---station → WS_AGENT_VOICE_STUDIO → pháp nhân được chọn → VOICE_STATION / cha của OMNIVOICE_DIR
+--station → WS_AGENT_VOICE_STUDIO → pháp nhân được chọn → VOICE_STATION
 → studio.local.json → bộ phân giải OpcOS → <repo>/workspaces/ trong checkout Git
 ```
 
-Biến `OMNIVOICE_DIR` cũ chỉ thư mục engine. Gốc trạm là thư mục cha. Khi đến bậc biến cũ và thư
-mục do biến đó chỉ tới đã mất, `voice-studio` dừng với `WS_STALE_LEGACY_ENV` (mã 2). Script
+`OMNIVOICE_DIR` chỉ còn trỏ thư mục engine. Máy chỉ đặt biến này sẽ tìm trạm theo các bậc sau.
+Để giữ trạm cũ, đặt `WS_AGENT_VOICE_STUDIO=<cha của OMNIVOICE_DIR>`. `init` dùng lại trạm đã ghi.
+Khi thư mục cha đã có `station.json` và `init` tự chọn một đích khác, lệnh yêu cầu chỉ rõ trạm
+trước khi ghi. `--station`, biến trạm và pháp nhân được
+chọn lấy thư mục engine từ `station.json: engine_dir`, mặc định là `<trạm>/omnivoice`.
+
+Khi tới bậc `VOICE_STATION` và thư mục do biến này chỉ tới đã mất, `voice-studio` dừng với
+`WS_STALE_LEGACY_ENV` (mã 2). Script
 `scripts/station_resolve.py` chỉ báo lỗi này khi OpcOS tìm được thư mục trạm thay thế đã tồn
 tại. Trong các trường hợp còn lại, script cảnh báo và vẫn chọn đường dẫn cũ. Để xử lý, đặt
 `WS_AGENT_VOICE_STUDIO` tới trạm còn dùng hoặc gỡ biến cũ để tiếp tục tìm trạm theo thứ tự trên.
@@ -143,7 +149,8 @@ thư mục dạng NFD; tên có dấu nên đổi sang ASCII khi có thể).
 `profiles/<tên>/voice/` trước, lùi về kho phẳng; liệt kê giọng = hợp hai nơi, bỏ trùng (kiểu mới thắng). Profile mới
 tạo (`make-profile`, `lab build`, `clone`) ghi vào kiểu mới khi trạm đã có `profiles/`, ngược lại vẫn kiểu cũ. Dời
 trạm cũ sang cây mới bằng `voice-studio station migrate-layout` (mục *Vận hành*). Biến `VOICES_DIR` chỉ còn là
-"kho phẳng kiểu cũ"; gỡ `OMNIVOICE_DIR`, `VOICE_STUDIO_WORK`, `VOICE_BGM_DIR` khi trạm đã sang cây mới (`doctor` nhắc).
+"kho phẳng kiểu cũ"; gỡ `VOICE_STUDIO_WORK`, `VOICE_BGM_DIR` khi trạm đã sang cây mới (`doctor` nhắc).
+Nếu vẫn dùng `OMNIVOICE_DIR` cho engine, `doctor` báo `WS_STALE_ENGINE_DIR` khi đường đó đã mất.
 
 Tuỳ chọn, bạn tự thêm khi cần: `voice-clean/` (công cụ làm sạch bản ghi + model, xem
 `voice_studio/clean/README.md`). Không do `init` tạo; ngoài hợp đồng của plugin.

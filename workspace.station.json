@@ -5,7 +5,7 @@
   "area_id": "voice",
   "station_kind": "studio",
   "clients": false,
-  "legacy_envs": ["VOICE_STATION", "OMNIVOICE_DIR"],
+  "legacy_envs": ["VOICE_STATION"],
   "slots": {
     "profiles": "profiles",
     "music": {"path": "music/library", "legacy_env": "VOICE_BGM_DIR"},

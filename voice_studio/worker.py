@@ -290,6 +290,7 @@ def _apply_cli_env(args: argparse.Namespace) -> None:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     _apply_cli_env(args)
+    _env.note_engine_env(station=args.station)
     idle_sec = DEFAULT_IDLE_TIMEOUT_SEC if args.idle_timeout is None else max(0.0, float(args.idle_timeout))
 
     proto_out = sys.stdout

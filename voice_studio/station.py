@@ -11,7 +11,7 @@ repo chỉ chứa mã. Có HAI chế độ cài (F17):
                mình, nhiều repo chia sẻ trạm.
 
 Lựa chọn ghi vào <repo>/studio.local.json (gitignore); `voice_studio._env.resolve_station()`
-đọc lại nó cho MỌI lệnh. Máy đã đặt trạm ngoài (VOICE_STATION / OMNIVOICE_DIR) ⇒ tự chọn
+đọc lại nó cho MỌI lệnh. Máy đã đặt trạm ngoài (WS_AGENT_VOICE_STUDIO / VOICE_STATION) ⇒ tự chọn
 `separate`, KHÔNG hỏi, KHÔNG BAO GIỜ tạo workspaces/ — tránh hai nguồn sự thật. Tên số ít cũ
 `<repo>/workspace/` chỉ còn được NHẬN (nếu đã là trạm), không bao giờ được tạo.
 
@@ -29,6 +29,7 @@ import shutil
 import subprocess
 import sys
 import zipfile
+from pathlib import Path
 
 from . import API_VERSION, __version__, _env, bgm, contract
 from .contract import ContractError, StationMissing
@@ -255,15 +256,12 @@ def host_venv(st, repo=None, prefix=None, base_prefix=None, engine_ok=None):
 # ── nhận diện + chọn chế độ ────────────────────────────────────────────────────────────
 
 def detect_external():
-    """Máy đã CHỌN một trạm ngoài (biến VOICE_STATION / OMNIVOICE_DIR — máy chạy lịch đặt biến là
+    """Máy đã CHỌN một trạm ngoài (biến WS_AGENT_VOICE_STUDIO / VOICE_STATION — máy chạy lịch đặt biến là
     đã chọn)? -> (đường trạm, lý do) hoặc None. Không ghi gì, không dò thư mục nào khác."""
     if _env.env(_env.STATION_ENV):
         return _env._expand(_env.env(_env.STATION_ENV)), f"biến {_env.STATION_ENV} đã đặt"
     if _env.env("VOICE_STATION"):
         return _env._expand(_env.env("VOICE_STATION")), "biến VOICE_STATION đã đặt"
-    if _env.env("OMNIVOICE_DIR"):
-        return (os.path.dirname(_env._expand(_env.env("OMNIVOICE_DIR"))),
-                "biến OMNIVOICE_DIR (tên cũ) đã đặt")
     return None
 
 
@@ -360,12 +358,18 @@ def _keep_old_station(repo, ask, default_ask, interactive):
     return Choice("embedded", path, why)
 
 
+def _engine_parent_station(station=None):
+    parent = _env.engine_env_parent(station)
+    return parent if parent is not None and (parent / _env.STATION_FILE).is_file() else None
+
+
 def choose_mode(station=None, mode=None, yes=False, ask=None, non_interactive=False):
     """-> Choice (unpack được `(chế độ, gốc trạm, lý do)`). Ném ContractError khi cần người chọn mà không hỏi được.
 
     Thứ tự ưu tiên:
 
-        --station → biến trạm riêng → lựa chọn đã ghi → --mode (embedded: trạm nhúng; separate: đã dấu ? dùng :
+        --station → biến trạm riêng → lựa chọn đã ghi
+        → --mode (embedded: trạm nhúng; separate: đã dấu ? dùng :
         có người ? 1 câu : dựng + 1 dòng) → máy có OPCOS_ROOT hoặc OPCOS_WORKSPACES?
             không ─ có người ? bảng [1]/[2] : (--yes ? trạm nhúng : mã 2)
             có ──── trạm nhúng đã mang dấu, chưa ghi lựa chọn ⇒ GIỮ (--yes/không người/Enter/EOF) hoặc, có người
@@ -395,13 +399,19 @@ def choose_mode(station=None, mode=None, yes=False, ask=None, non_interactive=Fa
     if not mode:
         local = _env.local_config(repo) if repo else {}
         prev = local.get("mode")
-        if prev == "separate" and (local.get("station") or local.get("station_path")):
+        saved_path = local.get("station") or local.get("station_path")
+        if prev == "separate" and saved_path:
             st, _src = _env.resolve_station()
             return Choice("separate", st, "studio.local.json (lần chọn trước)")
         if prev in MODES:
             mode, why = prev, "studio.local.json (lần chọn trước)"
             from_prev = True
         else:
+            engine_parent = _engine_parent_station() if saved_path else None
+            if engine_parent is not None:
+                st, _src = _env.resolve_station()
+                if st is not None and Path(st).resolve() == engine_parent.resolve():
+                    return Choice("separate", st, "studio.local.json (lần chọn trước)")
             configured = _env.opcos_configured()
             if repo and configured:
                 kept = _keep_old_station(repo, ask, default_ask, interactive)
@@ -635,11 +645,18 @@ def _count_profiles(st):
 
 def do_init(station=None, mode=None, existing=False, yes=False, dry_run=False, ask=None,
             non_interactive=False):
+    requested_mode = mode
     choice = choose_mode(station=station, mode=mode, yes=yes, ask=ask, non_interactive=non_interactive)
     mode, st, why = choice
     _env.check_station_target(st)
     then_migrate = choice.then_migrate           # explicit flag: the user chose to move the old embedded station
     repo = _env.repo_root()
+    engine_parent = _engine_parent_station(station)
+    if engine_parent is not None and Path(st).resolve() != engine_parent.resolve():
+        saved_mode = _env.local_config(repo).get("mode") if repo and not requested_mode else None
+        if saved_mode not in MODES:
+            raise ContractError(f"WS_ENGINE_PARENT_STATION: đã có station.json tại {engine_parent}. "
+                                f"Để giữ trạm này, đặt {_env.STATION_ENV}={engine_parent} rồi chạy lại init.")
     res = {"mode": mode, "station": st, "reason": why, "dry_run": bool(dry_run),
            "repo": repo, "created": [], "hook": None}
     if os.path.exists(st) and not os.path.isdir(st):

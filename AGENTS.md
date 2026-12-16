@@ -17,10 +17,9 @@ chép skill hay engine sang trạm; không đưa giọng vào repo.
 
 Trạm nằm ở đâu — mọi lệnh dùng chung một thứ tự (chi tiết `docs/WORKSPACE.md`, mục «Thứ tự tìm
 trạm»): `--station` → biến `WS_AGENT_VOICE_STUDIO` → pháp nhân được chọn → tên cũ `VOICE_STATION`
-hoặc `OMNIVOICE_DIR` (đang bỏ dần; `voice-studio` lấy thư mục cha của nó, còn
-`scripts/station_resolve.py` hiện lấy nguyên đường; trỏ tới thư mục đã mất thì `voice-studio` dừng
-`WS_STALE_LEGACY_ENV`) → `studio.local.json` do `init` ghi → trạm OpcOS (bộ phân giải dùng chung) →
-`<repo>/workspaces/` trong checkout Git (bị git bỏ qua). Chưa biết trạm ở đâu thì chạy
+(trỏ tới thư mục đã mất thì `voice-studio` dừng `WS_STALE_LEGACY_ENV`) → `studio.local.json` do `init`
+ghi → trạm OpcOS (bộ phân giải dùng chung) → `<repo>/workspaces/` trong checkout Git (bị git bỏ qua).
+`OMNIVOICE_DIR` chỉ còn trỏ thư mục engine. Chưa biết trạm ở đâu thì chạy
 `voice-studio doctor`, dòng `station` ghi đường và nguồn.
 
 Máy có OpcOS: venv và mô hình engine do `opcos-runtime ensure --repo-dir <repo>` dựng theo

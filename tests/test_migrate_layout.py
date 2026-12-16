@@ -403,7 +403,8 @@ def test_doctor_json_has_profiles_dir_and_flags_stale_env(old, tmp_path, capsys,
     assert res["profiles_dir"] == str(old / "profiles") and "voices_dir" in res and res["layout"] == "new"
     names = {c["name"]: c for c in res["checks"]}
     assert names["profiles"]["level"] == "ok" and "3 profile" in names["profiles"]["detail"]
-    for k in ("env-omnivoice-dir", "env-voice-bgm-dir", "env-voice-studio-work"):
+    assert "env-omnivoice-dir" not in names and "env-name" not in names
+    for k in ("env-voice-bgm-dir", "env-voice-studio-work"):
         assert names[k]["level"] == "warn", k
 
 

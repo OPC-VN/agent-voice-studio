@@ -15,7 +15,8 @@ chưa đủ. `[NOT_CHECKED]` **không phải lỗi**: doctor nói thẳng điề
 | Doctor báo | Nguyên nhân | Sửa |
 |---|---|---|
 | `WS_STATION_UNSET` | bản cài wheel hoặc cache plugin chưa tìm được trạm | đặt `WS_AGENT_VOICE_STUDIO=<thư mục trạm>` rồi `voice-studio init --station <thư mục đó>` |
-| `WS_STALE_LEGACY_ENV` | `VOICE_STATION` hoặc `OMNIVOICE_DIR` trỏ tới thư mục đã mất | đặt `WS_AGENT_VOICE_STUDIO` tới gốc trạm hiện tại |
+| `WS_STALE_LEGACY_ENV` | `VOICE_STATION` trỏ tới thư mục đã mất (mã 2) | đặt `WS_AGENT_VOICE_STUDIO` tới gốc trạm hiện tại |
+| `WS_STALE_ENGINE_DIR` | engine đang dùng đường từ `OMNIVOICE_DIR` và thư mục đó đã mất | sửa `OMNIVOICE_DIR` hoặc gỡ biến để dùng thư mục engine của trạm |
 | `[FAIL] station <đường>` | trạm chưa dựng | `voice-studio init` |
 | `[FAIL] voices` (trạm kiểu cũ) | trạm có nhưng thiếu kho phẳng `omnivoice/voices/` | `voice-studio init` (trạm kiểu mới: kiểm `profiles/` bằng `[PASS] profiles`) (chạy lại an toàn, không đè gì) |
 | `[FAIL] torch` / `omnivoice` | đang chạy bằng python không có engine | gọi bằng python của **venv engine** (`<trạm>/omnivoice/.venv`; máy có OpcOS: `$OPCOS_RUNTIME/venvs/agent-voice-studio/omnivoice`), hoặc cài engine theo [install-omnivoice.md](../skills/voice-routing/references/install-omnivoice.md) |
@@ -35,18 +36,20 @@ Trạm nằm ở đâu khi không đặt gì: `<repo>/workspaces/`. Thứ tự t
 | `[WARN] runtime` — `RT_ORPHAN` | venv engine nằm dưới `$OPCOS_RUNTIME/venvs/agent-voice-studio/` nhưng thiếu `.opcos-resource.json` (dựng tay, không qua `opcos-runtime`) | dựng lại bằng `opcos-runtime ensure --repo-dir <repo>`; đừng tạo venv trong `workspaces/` trên máy có OpcOS (`opcos-runtime audit` báo đỏ) |
 | `[WARN] win-path` | gốc venv quá dài khi Windows chưa bật đường dài: gốc + `dir_rel` > 248 (thư mục) hoặc gốc + `file_rel` > 260 (tệp); venv có `.opcos-resource.json` dùng 109/150, venv dựng tay (torch không ghim) dùng 186/197 | đặt runtime/trạm ở đường ngắn; `LongPathsEnabled` là việc của quản trị máy |
 
-## Biến còn đặt lệch cây mới — `[WARN] env-omnivoice-dir` · `env-voice-bgm-dir` · `env-voice-studio-work` · `env-voices-dir`
+## Biến còn đặt lệch cây mới — `[WARN] env-voice-bgm-dir` · `env-voice-studio-work` · `env-voices-dir`
 
-Trạm đã dùng `profiles/` mà máy còn đặt `OMNIVOICE_DIR`, `VOICE_BGM_DIR`, `VOICE_STUDIO_WORK` hoặc `VOICES_DIR` trỏ chỗ cũ:
+Trạm đã dùng `profiles/` mà máy còn đặt `VOICE_BGM_DIR`, `VOICE_STUDIO_WORK` hoặc `VOICES_DIR` trỏ chỗ cũ:
 lệnh có thể đọc/ghi nhạc, chỗ đào clip, kho phẳng ở chỗ cũ. Gỡ biến, đặt `WS_AGENT_VOICE_STUDIO=<gốc trạm>` và mở lại terminal/app.
 `[WARN] gitignore`: trạm là git mà `.gitignore` chưa chặn raw/lab/products — bản ghi thô sẽ lọt vào git; thêm
 `/profiles/*/raw/`, `/profiles/*/lab/`, `/profiles/*/products/`, `/music/generated/`, `/out/`, `/archive/`
 (hoặc chạy `voice-studio station migrate-layout --apply`, nó tự thêm).
 
-## Tên biến cũ — `[WARN] env-name`
+## Biến thư mục engine — `[WARN] env-name`
 
-`OMNIVOICE_DIR` là tên cũ, trỏ **thư mục engine** (`<trạm>/omnivoice`), không phải gốc trạm. Vẫn
-đọc được. Đặt `WS_AGENT_VOICE_STUDIO=<gốc trạm>` rồi gỡ biến cũ. `NEWS_BGM*` tương tự → `VOICE_BGM*`.
+`OMNIVOICE_DIR` chỉ còn trỏ **thư mục engine**. Máy chỉ đặt biến này sẽ tiếp tục tìm trạm theo thứ tự
+trong WORKSPACE.md. Để giữ trạm cũ, đặt `WS_AGENT_VOICE_STUDIO=<cha của OMNIVOICE_DIR>` theo dòng
+gợi ý mà lệnh in ra. Nếu `init` báo `WS_ENGINE_PARENT_STATION`, đặt biến trạm rồi chạy lại.
+Với biến nhạc nền, đổi `NEWS_BGM*` sang `VOICE_BGM*`.
 Không còn thư mục trạm nào ở thư mục cá nhân được tự nhận (bỏ dòng `station-source`): muốn dùng
 trạm ở nơi khác thì đặt `WS_AGENT_VOICE_STUDIO` hoặc chạy `voice-studio init --station <đường>` để ghi vào
 `studio.local.json`. `[WARN] legacy-workspace`: trạm nhúng còn tên số ít `workspace/` — đổi tên thành

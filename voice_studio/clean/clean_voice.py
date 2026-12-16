@@ -15,7 +15,7 @@ máy không có OpcOS thì dùng đường cũ. `VOICE_STATION` chỉ chọn th�
 
 Thư mục công cụ LÀM SẠCH của trạm (chứa `.venv-sep`, `.venv-cv` cũ và mô hình cũ):
 
-    --clean-dir → VOICE_CLEAN_DIR → $VOICE_STATION/voice-clean → <cha OMNIVOICE_DIR>/voice-clean
+    --clean-dir → VOICE_CLEAN_DIR → $VOICE_STATION/voice-clean → <trạm đang dùng>/voice-clean
     → <trạm theo `voice_studio._env.resolve_station()`>/voice-clean → chưa xác định (mã 3)
 
 Python của venv chọn theo hệ điều hành (`Scripts/python.exe` trên Windows, `bin/python` nơi
@@ -80,9 +80,6 @@ def resolve_clean_dir(explicit=None):
     st = _envv("VOICE_STATION")
     if st:
         return Path(st).expanduser().resolve() / "voice-clean"
-    eng = _envv("OMNIVOICE_DIR")
-    if eng:
-        return Path(eng).expanduser().resolve().parent / "voice-clean"
     # Tầng cuối dùng CHUNG thứ tự phân giải trạm của package (studio.local.json, workspaces/…).
     # Khi file chạy tự chứa trong venv tách, tiến trình cha đã truyền --clean-dir nên không tới đây.
     try:
