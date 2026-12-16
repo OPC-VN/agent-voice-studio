@@ -34,6 +34,7 @@ def home(tmp_path):
 def repo(tmp_path, monkeypatch):
     r = tmp_path / "clone"
     r.mkdir()
+    (r / ".git").write_text("gitdir: fixture\n", encoding="utf-8")
     monkeypatch.setenv("VOICE_STUDIO_REPO", str(r))
     return r
 
@@ -56,6 +57,7 @@ def make_old_station(repo):
 def test_tier1_voice_station_beats_everything(repo, tmp_path, monkeypatch):
     new_dir(repo).mkdir(parents=True)
     make_old_station(repo)
+    (tmp_path / "st").mkdir()
     monkeypatch.setenv("OMNIVOICE_DIR", str(tmp_path / "old" / "omnivoice"))
     monkeypatch.setenv("VOICE_STATION", str(tmp_path / "st"))
     st, src = _env.resolve_station()
@@ -63,6 +65,7 @@ def test_tier1_voice_station_beats_everything(repo, tmp_path, monkeypatch):
 
 
 def test_tier2_legacy_engine_dir_gives_its_parent(repo, tmp_path, monkeypatch):
+    (tmp_path / "old" / "omnivoice").mkdir(parents=True)
     monkeypatch.setenv("OMNIVOICE_DIR", str(tmp_path / "old" / "omnivoice"))
     st, src = _env.resolve_station()
     assert same(st, tmp_path / "old") and src == "OMNIVOICE_DIR"
@@ -193,10 +196,12 @@ def test_tier4_old_singular_dir_without_marker_is_not_a_station(repo):
     assert same(st, new_dir(repo)) and src == "workspaces"
 
 
-def test_resolve_station_ignores_opcos_workspaces(repo, tmp_path, monkeypatch):
-    monkeypatch.setenv("OPCOS_WORKSPACES", str(make_opcos_station(tmp_path)))
+def test_resolve_station_uses_opcos_workspaces_before_standalone(
+        repo, tmp_path, monkeypatch, default_ws_resolver):
+    ws = make_opcos_station(tmp_path)
+    monkeypatch.setenv("OPCOS_WORKSPACES", str(ws))
     st, src = _env.resolve_station()
-    assert same(st, new_dir(repo)) and src == "workspaces"
+    assert same(st, ws / STATION_REL) and src == "opcos"
 
 
 def make_opcos_station(tmp_path, name="ocws"):

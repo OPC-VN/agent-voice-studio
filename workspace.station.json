@@ -1,1 +1,18 @@
-{"version": 1, "repo_key": "agent-voice-studio", "station_env": "WS_AGENT_VOICE_STUDIO", "area_id": "voice"}
+{
+  "version": 2,
+  "repo_key": "agent-voice-studio",
+  "station_env": "WS_AGENT_VOICE_STUDIO",
+  "area_id": "voice",
+  "station_kind": "studio",
+  "clients": false,
+  "legacy_envs": ["VOICE_STATION", "OMNIVOICE_DIR"],
+  "slots": {
+    "profiles": "profiles",
+    "music": {"path": "music/library", "legacy_env": "VOICE_BGM_DIR"},
+    "out": {"path": "out", "legacy_env": "VOICE_STUDIO_WORK"},
+    "cache": "cache",
+    "archive": "archive",
+    "state": ".station"
+  },
+  "standalone_scaffold": ["profiles", "music/library", "out", "cache", "archive", ".station"]
+}

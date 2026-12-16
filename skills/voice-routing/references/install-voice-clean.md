@@ -48,7 +48,7 @@ Máy có OpcOS: hai venv này ở `$OPCOS_RUNTIME/venvs/agent-voice-studio/sep` 
 `$OPCOS_RUNTIME/engines/agent-voice-studio/clean`; tạo bằng `opcos-runtime ensure --repo-dir <repo> --only venvs/sep`
 (và `--only venvs/cv`) theo `opcos-runtime.json` — không tự tạo `.venv-sep`, `.venv-cv` trong trạm. Thứ tự tìm của
 `voice-studio clean`: `--clean-dir` / `VOICE_CLEAN_DIR` (đè) → venv ở runtime nếu có → `<dir>/.venv-sep|.venv-cv`
-(`VOICE_STATION` chỉ chọn `<dir>`, không đè venv ở runtime). Mô hình: `VOICE_CLEAN_MODELS` (đè) → thư mục
+(`WS_AGENT_VOICE_STUDIO` chỉ chọn gốc trạm, không đè venv ở runtime). Mô hình: `VOICE_CLEAN_MODELS` (đè) → thư mục
 `engines/agent-voice-studio/clean` nếu có → `<dir>`. Đừng tạo venv trong `workspaces/` trên máy có OpcOS.
 Phần còn lại của mục này (lệnh `python -m venv`) là đường **không có OpcOS**.
 
@@ -58,7 +58,7 @@ python -m venv <dir>/.venv-cv     # tăng cường
 ```
 
 `<dir>` là thư mục công cụ làm sạch, nằm **ngoài repo**: `--clean-dir` → biến
-`VOICE_CLEAN_DIR` → `$VOICE_STATION/voice-clean` → `<trạm đang phân giải>/voice-clean`
+`VOICE_CLEAN_DIR` → `<gốc trạm từ voice-studio doctor>/voice-clean`
 (thứ tự tìm trạm: `docs/WORKSPACE.md`). Lệnh `pip install`
 đầy đủ cho từng venv ở `voice_studio/clean/README.md`.
 

@@ -257,6 +257,8 @@ def host_venv(st, repo=None, prefix=None, base_prefix=None, engine_ok=None):
 def detect_external():
     """Máy đã CHỌN một trạm ngoài (biến VOICE_STATION / OMNIVOICE_DIR — máy chạy lịch đặt biến là
     đã chọn)? -> (đường trạm, lý do) hoặc None. Không ghi gì, không dò thư mục nào khác."""
+    if _env.env(_env.STATION_ENV):
+        return _env._expand(_env.env(_env.STATION_ENV)), f"biến {_env.STATION_ENV} đã đặt"
     if _env.env("VOICE_STATION"):
         return _env._expand(_env.env("VOICE_STATION")), "biến VOICE_STATION đã đặt"
     if _env.env("OMNIVOICE_DIR"):
@@ -393,8 +395,8 @@ def choose_mode(station=None, mode=None, yes=False, ask=None, non_interactive=Fa
     if not mode:
         local = _env.local_config(repo) if repo else {}
         prev = local.get("mode")
-        if prev == "separate" and local.get("station_path"):
-            st, _src = _env.resolve_station()          # đọc station_path của lần chọn trước
+        if prev == "separate" and (local.get("station") or local.get("station_path")):
+            st, _src = _env.resolve_station()
             return Choice("separate", st, "studio.local.json (lần chọn trước)")
         if prev in MODES:
             mode, why = prev, "studio.local.json (lần chọn trước)"
@@ -635,6 +637,7 @@ def do_init(station=None, mode=None, existing=False, yes=False, dry_run=False, a
             non_interactive=False):
     choice = choose_mode(station=station, mode=mode, yes=yes, ask=ask, non_interactive=non_interactive)
     mode, st, why = choice
+    _env.check_station_target(st)
     then_migrate = choice.then_migrate           # explicit flag: the user chose to move the old embedded station
     repo = _env.repo_root()
     res = {"mode": mode, "station": st, "reason": why, "dry_run": bool(dry_run),
@@ -676,7 +679,7 @@ def do_init(station=None, mode=None, existing=False, yes=False, dry_run=False, a
     res["venv_exists"] = venv_exists
     res["host_venv"] = None if venv_exists else host_venv(st, repo)
     res["default_profile"] = data.get("default_profile")
-    if repo and os.path.isdir(repo):
+    if repo and os.path.isdir(repo) and not _env._in_install_cache(repo):
         local_path = os.path.join(repo, _env.LOCAL_CONFIG)
         local = _env.read_json(local_path)[0]
         local.update({
@@ -685,6 +688,10 @@ def do_init(station=None, mode=None, existing=False, yes=False, dry_run=False, a
             "station_path": _env.WORKSPACE if mode == "embedded" else st,
             "secrets": _env.ENV_FILE if mode == "embedded" else SECRET_STORE,
         })
+        if mode == "separate":
+            local["station"] = st
+        else:
+            local.pop("station", None)
         _write_json(local_path, local)
         if mode == "embedded":
             # Sau khi studio.local.json đã khai `mode: embedded` — trước đó `_env.env_file()`
@@ -1353,7 +1360,7 @@ def migrate_to_separate(target=None):
             except FileExistsError as e:
                 raise ContractError(f"{moved_env} đã có — không ghi đè") from e
             _move_file(env_file, moved_env)
-        local.update({"mode": "separate", "station_path": target, "secrets": SECRET_STORE})
+        local.update({"mode": "separate", "station": target, "station_path": target, "secrets": SECRET_STORE})
         write_metadata(local_record, local)
         if info:
             info["mode"] = "separate"

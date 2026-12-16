@@ -342,12 +342,14 @@ def test_old_singular_workspace_is_adopted_with_one_line(repo, capsys):
 
 
 def test_old_singular_workspace_resolves_for_every_command(repo, capsys):
+    (repo / ".git").write_text("gitdir: fixture\n", encoding="utf-8")
     old = _old_station(repo)
     st, src = _env.resolve_station()
     assert os.path.normcase(st) == os.path.normcase(str(old)) and src == "workspace"
 
 
 def test_both_layouts_prefer_workspaces_and_say_so(repo, capsys):
+    (repo / ".git").write_text("gitdir: fixture\n", encoding="utf-8")
     _old_station(repo)
     (repo / "workspaces").mkdir(parents=True)
     st, src = _env.resolve_station()

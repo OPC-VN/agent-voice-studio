@@ -14,7 +14,7 @@ import threading
 import time
 from dataclasses import dataclass, field
 
-from . import engine, listen, profiles
+from . import _env, engine, listen, profiles
 
 DEFAULT_IDLE_TIMEOUT_SEC = 1800.0
 DEFAULT_INSTRUCT = "female, young adult, moderate pitch"
@@ -267,7 +267,7 @@ def _watchdog_loop(state: WorkerState, stop_event: threading.Event, poll_sec: fl
 
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description="Persistent warm TTS/STT worker cho Agent Voice Studio")
-    ap.add_argument("--station", default="", help="Gốc trạm giọng (đặt VOICE_STATION)")
+    ap.add_argument("--station", default="", help="Gốc trạm giọng cho worker này")
     ap.add_argument("--omnivoice-dir", default="", help="Thư mục engine OmniVoice (đặt OMNIVOICE_DIR)")
     ap.add_argument("--voices-dir", default="", help="Kho profile giọng (đặt VOICES_DIR)")
     ap.add_argument("--hf-cache", default="", help="Thư mục cache model HuggingFace (đặt HF_HUB_CACHE)")
@@ -276,8 +276,6 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _apply_cli_env(args: argparse.Namespace) -> None:
-    if args.station:
-        os.environ["VOICE_STATION"] = _norm_path(args.station)
     if args.omnivoice_dir:
         os.environ["OMNIVOICE_DIR"] = _norm_path(args.omnivoice_dir)
     if args.voices_dir:
@@ -311,7 +309,8 @@ def main(argv: list[str] | None = None) -> int:
             except json.JSONDecodeError as exc:
                 resp = {"ok": False, "error": f"invalid json: {exc}"}
             else:
-                resp = handle_request(req, state)
+                with _env.station_override(args.station):
+                    resp = handle_request(req, state)
             proto_out.write(json.dumps(resp, ensure_ascii=False) + "\n")
             proto_out.flush()
             if resp.get("quit"):

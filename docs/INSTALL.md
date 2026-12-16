@@ -64,7 +64,7 @@ chỉ trỏ về đây.
 |---|---|---|
 | **Máy phát triển** — bạn sửa repo, hoặc tự gọi lệnh bằng tay | `pip install -e` | sửa mã hay `git pull` là có hiệu lực ngay, không phải cài lại |
 | **Máy embedded** — giọng cài vào **venv của repo video** (repo giọng là bản clone cạnh repo video, trạm ở `<repo giọng>/workspaces/`), kể cả khi máy đó chạy lịch (vd Mac mini) | **`pip install -e`** vào venv của repo video | repo giọng tìm trạm của nó **qua bản clone**; bản sao không biết trạm nằm đâu và lượt render dừng mã 3. Trùng luật ở `agent-video-studio/INSTALL.md` mục 5b |
-| **Xưởng Windows chạy lịch** — trạm giọng **riêng** (`separate`, `VOICE_STATION`) với venv engine riêng `<trạm>/omnivoice/.venv` (máy có OpcOS: venv ở `runtime/`, mục 2), scheduled task gọi `voice-studio` khi không có ai ngồi đó | **bản sao**: `pip install` không `-e` | lượt đang chạy dùng bản đã cài, không đọc mã bạn đang sửa dở hay vừa `git pull`; mã mới chỉ vào khi bạn **chủ động cài lại** |
+| **Xưởng Windows chạy lịch** — trạm giọng **riêng** (`separate`, `WS_AGENT_VOICE_STUDIO`) với venv engine riêng `<trạm>/omnivoice/.venv` (máy có OpcOS: venv ở `runtime/`, mục 2), scheduled task gọi `voice-studio` khi không có ai ngồi đó | **bản sao**: `pip install` không `-e` | lượt đang chạy dùng bản đã cài, không đọc mã bạn đang sửa dở hay vừa `git pull`; mã mới chỉ vào khi bạn **chủ động cài lại** |
 
 Bản sao **chỉ** dành cho dòng cuối. Không chắc thì dùng `-e`. Máy phát triển kiêm xưởng chạy lịch:
 cho lịch một venv engine riêng cài bản sao, đừng dùng chung venv `-e`.
@@ -106,7 +106,7 @@ py="<trạm>/omnivoice/.venv/bin/python"
 
 Bản sao **không biết bản clone nằm đâu**. Đặt biến người dùng `VOICE_STUDIO_REPO=<repo>` — cần cho
 trạm `embedded`, cho `voice-studio update`, cây mẫu của `init` và bài mẫu của `doctor`. Trạm
-`separate` đã có `VOICE_STATION` thì vẫn chạy được không cần nó; thiếu cả hai thì lệnh cần trạm
+`separate` đã có `WS_AGENT_VOICE_STUDIO` thì vẫn chạy được không cần nó; thiếu cả hai thì lệnh cần trạm
 dừng mã 3. Trên macOS, lịch `launchd` không đọc `~/.zprofile`: khai biến trong mục
 `EnvironmentVariables` của plist.
 
@@ -151,7 +151,8 @@ lâu hơn bản clone.
 Không có ai trả lời (CI, scheduled task) mà chưa chọn và máy chưa đặt `OPCOS_WORKSPACES` ⇒ `init`
 in bảng lựa chọn rồi thoát **mã 2, chưa ghi byte nào**. Agent cài phải đưa bảng đó cho người dùng
 xem, **không tự chọn im lặng**. Máy đã đặt `OPCOS_WORKSPACES` thì chỗ đặt đã biết: `--yes` (hay
-chạy không người) dựng trạm `<biến>/voice`.
+chạy không người) dựng trạm theo đường OpcOS phân giải. Sau khi dựng, chạy
+`python "<gốc plugin>/scripts/station_resolve.py" slot profiles` để tra kho giọng.
 
 `init` dựng `station.json` và cây trạm (`profiles/`, `music/library/`, `out/`, `archive/`, `cache/`; không còn `omnivoice/`). Nó
 **không** tạo venv và **không** tải model — chỉ in lệnh. Từng thư mục giải thích ở

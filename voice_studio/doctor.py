@@ -151,10 +151,9 @@ def station_checks(st):
                                 "(đóng chương trình đang dùng trạm trước; không tự dời)")))
     if os.path.isdir(ws):
         others = []
-        if _env.env("VOICE_STATION"):
-            others.append("VOICE_STATION")
-        if _env.env("OMNIVOICE_DIR"):
-            others.append("OMNIVOICE_DIR")
+        for name in (_env.STATION_ENV, "VOICE_STATION", "OMNIVOICE_DIR"):
+            if _env.env(name):
+                others.append(name)
         if local.get("mode") == "separate":
             others.append("studio.local.json=separate")
         out.append(_check("two-sources", not others,
@@ -182,33 +181,26 @@ def station_checks(st):
     return out
 
 
-def opcos_check(src):
-    """Ghi chú về trạm OpcOS (`OPCOS_WORKSPACES`): chỉ nhắc, không bao giờ đổi trạm đang dùng.
-
-    Biến vắng ⇒ None. Có và `<biến>/voice` mang dấu trạm mà nguồn hiện tại là
-    `workspaces`/`workspace`/`unset` ⇒ gợi ý lệnh `init`. Có mà chưa là trạm ⇒ ghi đường đã thử.
-    Im lặng khi nguồn đã là biến trạm / `studio.local.json`, hoặc khi `studio.local.json` đã ghi
-    `mode: embedded` (người dùng đã chủ động chọn trạm nhúng — nguồn khi đó hiện là `workspaces`).
-    """
-    base = _env.opcos_base()
-    if not base:
+def opcos_check(src, path=None):
+    """Hiện đường OpcOS phân giải được, kể cả khi chỉ đặt OPCOS_ROOT."""
+    if not _env.opcos_configured():
         return None
-    repo = _env.repo_root()
-    if repo and _env.local_config(repo).get("mode") == "embedded":
+    if (_env.opcos_base() and src not in ("opcos", _env.UNSET, _env.WORKSPACE, _env.LEGACY_WORKSPACE)):
         return None
-    oc = _env.opcos_station()
-    if oc:
-        if src in (_env.WORKSPACE, _env.LEGACY_WORKSPACE, _env.UNSET):
-            return _check("opcos-station", False, f"{oc} (trạm OpcOS chưa được dùng)", level="warn",
-                          hint=f"có trạm OpcOS: `voice-studio init --mode separate --station \"{oc}\"` "
-                               "để dùng chung trạm đó")
+    if _env.opcos_base() and _env.mode() == "embedded":
         return None
-    tried = _env.opcos_dir()
-    if src in (_env.WORKSPACE, _env.UNSET):
-        return _check("opcos-station", False, f"OPCOS_WORKSPACES={base}: {tried} chưa là trạm",
-                      level="warn", hint="thư mục đó chưa có station.json, profiles/ hoặc omnivoice/voices/ — bỏ qua nếu "
-                                         "không định dùng trạm OpcOS")
-    return None
+    try:
+        target = path if src == "opcos" and path else _env.check_station_target(_env.opcos_dir())
+    except contract.VoiceStudioError as exc:
+        return _check("opcos-station", False, str(exc), level="warn")
+    if not _env.has_marker(target):
+        return _check("opcos-station", False, f"{target} chưa là trạm", level="warn",
+                      hint="thư mục đó chưa có station.json, profiles/ hoặc omnivoice/voices/")
+    if src != "opcos":
+        return _check("opcos-station", False, f"{target} (trạm OpcOS chưa được dùng)", level="warn",
+                      hint=f"lựa chọn ở bậc cao hơn đang được dùng; để đổi trạm: "
+                           f"`voice-studio init --mode separate --station \"{target}\"`")
+    return _check("opcos-station", True, target)
 
 
 def _git_tracked(repo):
@@ -233,9 +225,9 @@ def run_checks():
         checks.append(_check("station", False, "(chưa xác định)", hint=_env.UNSET_HINT))
     else:
         checks.append(_check("station", os.path.isdir(st), f"{st} (nguồn: {st_src})",
-                             hint="chưa có trạm giọng — chạy `voice-studio init` hoặc đặt VOICE_STATION"))
+                             hint=f"chưa có trạm giọng — chạy `voice-studio init` hoặc đặt {_env.STATION_ENV}"))
         checks += station_checks(st)
-    oc = opcos_check(st_src)
+    oc = opcos_check(st_src, st)
     if oc:
         checks.append(oc)
     checks.append(_check("old-data", True, _env.OLD_DATA_HINT))
@@ -254,8 +246,11 @@ def run_checks():
         if wp:
             checks.append(wp)
         checks.append(runtime_check(venv))
-    if st is None:
+    invalid_station = any(c["name"] == "station-json" and c["level"] == "error" for c in checks)
+    if st is None or invalid_station:
         why = "chưa có trạm — kiểm lại sau khi đặt trạm"
+        if invalid_station:
+            why = "station.json hỏng — kiểm lại sau khi sửa cấu hình"
         checks += [_not_checked(n, why) for n in ("voices", "default-profile", "bgm-library")]
         return checks + engine_checks()
 
@@ -491,9 +486,12 @@ def doctor(args):
     warns = [c["name"] for c in checks if c["level"] == "warn"]
     unchecked = [c["name"] for c in checks if c["level"] == NOT_CHECKED]
     from . import profiles
-    result = {"voice_studio": API_VERSION, "version": __version__, "station": _env.resolve_station()[0],
-              "profiles_dir": profiles.profiles_dir(), "voices_dir": profiles._legacy_dir(),
-              "layout": profiles.layout() if _env.resolve_station()[0] else None,
+    station = _env.resolve_station()[0]
+    inspect_profiles = station and "station-json" not in errors
+    result = {"voice_studio": API_VERSION, "version": __version__, "station": station,
+              "profiles_dir": profiles.profiles_dir() if inspect_profiles else None,
+              "voices_dir": profiles._legacy_dir() if inspect_profiles else None,
+              "layout": profiles.layout() if inspect_profiles else None,
               "checks": checks, "errors": errors, "warnings": warns, "not_checked": unchecked}
     if errors:
         contract.log("\n" + INSTALL_HINT)
@@ -503,12 +501,16 @@ def doctor(args):
 
 class _DoctorFailed(contract.StationMissing):
     def __init__(self, result):
-        super().__init__("trạm giọng chưa đủ: " + ", ".join(result["errors"]))
+        message = "trạm giọng chưa đủ: " + ", ".join(result["errors"])
+        if result["station"] is None:
+            message = "WS_STATION_UNSET: " + message
+        super().__init__(message)
         self.result = result
 
 
 def build_parser(prog="voice-studio doctor"):
     ap = argparse.ArgumentParser(prog=prog, description="Kiểm trạm giọng và engine.")
+    ap.add_argument("--station", help="gốc trạm giọng cho lần kiểm này")
     ap.add_argument("--json", action="store_true")
     return ap
 
@@ -518,11 +520,17 @@ def main(argv=None):
     if args is None:
         return code
     try:
-        result = doctor(args)
+        with _env.station_override(args.station):
+            result = doctor(args)
     except _DoctorFailed as e:
         if args.json:
             contract.emit({"ok": False, "code": contract.STATION_MISSING, "error": str(e), **e.result})
         return contract.STATION_MISSING
+    except contract.VoiceStudioError as e:
+        contract.log(str(e))
+        if args.json:
+            contract.emit({"ok": False, "code": e.code, "error": str(e)})
+        return e.code
     if args.json:
         contract.emit({"ok": True, **result})
     return contract.OK

@@ -20,6 +20,7 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 CONTRACT_VARS = (
+    "WS_AGENT_VOICE_STUDIO",
     "VOICE_STATION", "OMNIVOICE_DIR", "VOICES_DIR", "VOICE_DEFAULT_PROFILE",
     "OMNIVOICE_DEVICE", "OMNIVOICE_ONLINE", "OMNIVOICE_MODEL", "OMNIVOICE_TARGET_RMS_DB",
     "VOICE_BGM", "VOICE_BGM_VOL", "VOICE_BGM_DIR",
@@ -34,6 +35,9 @@ CONTRACT_VARS = (
 def _clean_contract_env(monkeypatch, tmp_path):
     for name in CONTRACT_VARS:
         monkeypatch.delenv(name, raising=False)
+    for name in tuple(os.environ):
+        if name.startswith("WS_AGENT_VOICE_STUDIO__SLOT_"):
+            monkeypatch.delenv(name)
     # Thư mục cá nhân của máy chạy test không được lọt vào kết quả phân giải.
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))
@@ -88,9 +92,9 @@ map_data = json.loads(Path(__file__).with_name("fake-map.json").read_text(encodi
 area = map_data[repo_key]
 try:
     declaration = json.loads(Path(manifest).read_text(encoding="utf-8-sig"))
-    expected = {"version": 1, "repo_key": repo_key, "station_env": "WS_AGENT_VOICE_STUDIO",
+    expected = {"version": 2, "repo_key": repo_key, "station_env": "WS_AGENT_VOICE_STUDIO",
                 "area_id": area["area_id"]}
-    if declaration != expected or type(declaration["version"]) is not int:
+    if any(declaration.get(key) != value for key, value in expected.items()) or type(declaration["version"]) is not int:
         raise ValueError("unexpected station declaration")
 except (OSError, ValueError) as error:
     print(f"WS_BAD_MANIFEST: {error}", file=sys.stderr)

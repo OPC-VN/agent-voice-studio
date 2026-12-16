@@ -6,9 +6,9 @@ dưới đây, đọc biến môi trường MỖI LẦN gọi (không đóng bă
 
 Biến hợp đồng (tên mới trước, tên cũ đọc được để tương thích):
 
-    VOICE_STATION      gốc trạm giọng                 (mặc định <repo>/workspaces/)
-    OMNIVOICE_DIR      tên cũ: THƯ MỤC ENGINE (= $VOICE_STATION/omnivoice); đọc được,
-                       không cảnh báo ở đây — `voice-studio doctor` mới là chỗ nhắc đổi tên
+    WS_AGENT_VOICE_STUDIO  gốc trạm giọng
+    VOICE_STATION          tên cũ chỉ gốc trạm, đọc kèm cảnh báo
+    OMNIVOICE_DIR          tên cũ chỉ THƯ MỤC ENGINE; cha của nó mới là gốc trạm
     VOICES_DIR         kho PHẲNG kiểu cũ              (mặc định <engine>/voices; chỉ còn để đọc/ghi trạm cũ)
     VOICE_BGM_DIR      thư viện nhạc nền              (mặc định $VOICE_STATION/music/library)
     VOICE_BGM          file nhạc nền cho lần ghép hiện tại (rỗng = không trộn)
@@ -25,9 +25,8 @@ MỘT phiên bản, kèm DeprecationWarning, rồi sẽ bị bỏ.
 
 Hai chế độ cài (F17) dùng chung MỘT thứ tự phân giải trạm — `resolve_station()`:
 
-    --station (lệnh đặt VOICE_STATION trong tiến trình) → VOICE_STATION → OMNIVOICE_DIR (cha)
-    → <repo>/studio.local.json ("station_path") → <repo>/workspaces/ (có hay chưa; `init` tạo; tên số ít cũ `workspace/` chỉ được nhận nếu đã là trạm)
-    → chưa xác định (không repo)
+    --station → WS_AGENT_VOICE_STUDIO → pháp nhân được chọn → VOICE_STATION / OMNIVOICE_DIR (cha)
+    → studio.local.json → bộ phân giải OpcOS → workspaces/ của checkout Git
 
 `<repo>` là bản clone đã `pip install -e` (có `pyproject.toml` cạnh package); đặt
 `VOICE_STUDIO_REPO` để trỏ tường minh. Cài dạng wheel thì không có repo ⇒ không có tầng repo,
@@ -58,11 +57,17 @@ import subprocess
 import sys
 import unicodedata
 import warnings
+from contextlib import contextmanager
+from contextvars import ContextVar
 from importlib.resources import files
 from pathlib import Path
 
 LOCAL_CONFIG = "studio.local.json"
 STATION_REPO_KEY = "agent-voice-studio"
+STATION_ENV = "WS_AGENT_VOICE_STUDIO"
+_CACHE_PATHS = ("/.claude/plugins/cache/", "/.codex/plugins/",
+                "/.gemini/config/plugins/", "/site-packages/")
+_station_override = ContextVar("station_override", default=None)
 WORKSPACE = "workspaces"                 # trạm NHÚNG trong repo: chính `<repo>/workspaces` (nhãn nguồn phân giải)
 LEGACY_WORKSPACE = "workspace"           # tên số ít cũ: chỉ còn được NHẬN, không bao giờ được tạo
 STATION_FILE = "station.json"
@@ -80,14 +85,14 @@ _LEGACY = {
     "VOICE_BGM_DIR": "NEWS_BGM_DIR",
 }
 
-# Ba tên KHÔNG BAO GIỜ được đọc từ `<repo>/.env`, vì cả ba đều quay ngược lại chính cái đã
+# Các tên KHÔNG BAO GIỜ được đọc từ `<repo>/.env`, vì chúng quay ngược lại chính cái đã
 # quyết định có đọc `.env` hay không:
 #   VOICE_STUDIO_REPO — nói repo nằm đâu, mà `.env` nằm TRONG repo. Đọc là đệ quy vô hạn.
-#   VOICE_STATION, OMNIVOICE_DIR — nói TRẠM NÀY nằm đâu. `.env` chỉ được nạp khi chế độ là
+#   WS_AGENT_VOICE_STUDIO, VOICE_STATION, OMNIVOICE_DIR — nói TRẠM NÀY nằm đâu. `.env` chỉ được nạp khi chế độ là
 #     `embedded`, tức là trạm đã được chốt ở `<repo>/workspaces/`; để một dòng trong file đó
 #     trỏ trạm đi nơi khác là tự tạo ra đúng cái "hai nguồn sự thật" mà cả bộ cài này sinh
 #     ra để chặn. Trỏ trạm đi chỗ khác là việc của biến môi trường thật, hoặc của `migrate`.
-_NEVER_FROM_DOTENV = frozenset({"VOICE_STUDIO_REPO", "VOICE_STATION", "OMNIVOICE_DIR"})
+_NEVER_FROM_DOTENV = frozenset({"VOICE_STUDIO_REPO", STATION_ENV, "VOICE_STATION", "OMNIVOICE_DIR"})
 
 
 _warned = set()
@@ -257,7 +262,7 @@ def opcos_configured():
 def station_manifest_path() -> Path:
     """Ưu tiên tệp khai trạm của checkout, rồi dùng bản đi kèm gói đã cài."""
     checkout_manifest = Path(__file__).resolve().parents[1] / "workspace.station.json"
-    if checkout_manifest.is_file():
+    if checkout_manifest.is_file() or (checkout_manifest.parent / ".git").exists():
         return checkout_manifest
     return Path(files("voice_studio") / "_data" / "workspace.station.json")
 
@@ -277,23 +282,26 @@ def opcos_dir():
         raise ContractError(f"WS_BAD_CONFIG: không tìm thấy bộ phân giải trạm OpcOS: {resolver}")
 
     manifest = station_manifest_path()
+    child_env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+    for name in (STATION_ENV, "VOICE_STATION", "OMNIVOICE_DIR"):
+        child_env.pop(name, None)
     try:
         result = subprocess.run(
             [sys.executable, str(resolver), "station", STATION_REPO_KEY, "--manifest", str(manifest)],
             capture_output=True, encoding="utf-8", timeout=30,
-            env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+            env=child_env,
         )
     except (OSError, subprocess.TimeoutExpired, UnicodeError) as exc:
         raise ContractError(f"WS_BAD_CONFIG: không chạy được bộ phân giải trạm OpcOS: {exc}") from exc
     if result.returncode != 0:
         error = StationMissing if result.returncode == 3 else ContractError
         raise error(result.stderr or f"WS_BAD_CONFIG: bộ phân giải trạm thoát mã {result.returncode}")
+    lines = result.stdout.splitlines()
+    if len(lines) != 1 or not Path(lines[0]).is_absolute() or "\x00" in lines[0]:
+        raise ContractError("WS_BAD_CONFIG: bộ phân giải trạm OpcOS phải trả đúng một dòng đường tuyệt đối")
     if result.stderr:
         sys.stderr.write(result.stderr)
-    path = result.stdout.rstrip("\r\n")
-    if not path:
-        raise ContractError("WS_BAD_CONFIG: bộ phân giải không trả đường dẫn trạm OpcOS")
-    return path
+    return lines[0]
 
 
 def opcos_station():
@@ -324,43 +332,122 @@ UNSET = "unset"
 # Câu chung cho mọi thông báo "chưa có trạm" và cho `doctor`: người còn giọng ở nơi khác đừng tưởng mất.
 # KHÔNG nêu tên thư mục nào — chỉ chỉ cách trỏ vào nơi họ đang giữ dữ liệu.
 OLD_DATA_HINT = "Có dữ liệu cũ ở nơi khác? Dùng `--station <đường>` để trỏ vào đó."
-UNSET_HINT = ("chưa xác định được trạm giọng: bản cài này không nằm trong một bản clone repo "
-              "và chưa đặt VOICE_STATION. Đặt VOICE_STATION=<thư mục trạm> (hoặc truyền "
-              "--station), rồi chạy `voice-studio init --station <thư mục trạm>`. " + OLD_DATA_HINT)
+UNSET_HINT = ("WS_STATION_UNSET: chưa xác định được trạm giọng. "
+              "Đặt WS_AGENT_VOICE_STUDIO=<thư mục trạm> (thay VOICE_STATION), hoặc truyền "
+              "--station, rồi chạy `voice-studio init --station <thư mục trạm>`. " + OLD_DATA_HINT)
 
 
-def resolve_station():
-    """-> (gốc trạm | None, nguồn). Đọc lại mỗi lần gọi. Thứ tự:
+def _in_install_cache(path):
+    path = Path(path)
+    return any(marker in candidate.as_posix().casefold().rstrip("/") + "/"
+               for candidate in (path, path.resolve()) for marker in _CACHE_PATHS)
 
-        VOICE_STATION → OMNIVOICE_DIR (cha) → <repo>/studio.local.json → <repo>/workspaces/ (nếu chưa có mà
-        `<repo>/workspace/` cũ đã là trạm thì nhận tên cũ + nhắc đổi tên) → <repo>/workspaces/ (chưa
-        có; `init` sẽ tạo) → (None, `unset`)
 
-    Không đặt gì thì trạm là THƯ MỤC TRONG REPO (bị git bỏ qua), không bao giờ là một thư mục
-    ẩn dưới thư mục cá nhân. Cài dạng wheel (không có repo) mà
-    chưa đặt gì ⇒ `unset` — `station_dir()` báo mã 3 kèm cách đặt, thay vì tự đẻ thư mục.
-    """
-    st = env("VOICE_STATION")
-    if st:
-        return _expand(st), "VOICE_STATION"
-    eng = env("OMNIVOICE_DIR")
-    if eng:
-        return os.path.dirname(_expand(eng)), "OMNIVOICE_DIR"
+def check_station_target(path):
+    from .contract import StationMissing
+
+    if _in_install_cache(path):
+        raise StationMissing(UNSET_HINT)
+    return path
+
+
+@contextmanager
+def station_override(station):
+    """Giữ lựa chọn của lệnh trong phạm vi lần gọi, kể cả khi lệnh lỗi."""
+    token = _station_override.set(station)
+    try:
+        yield
+    finally:
+        _station_override.reset(token)
+
+
+def _read_contract(path, label, *, optional=False):
+    from .contract import ContractError
+
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("khoá trùng")
+            result[key] = value
+        return result
+
+    try:
+        data = Path(path).read_text(encoding="utf-8-sig")
+        doc = json.loads(data, object_pairs_hook=unique)
+        if isinstance(doc, dict):
+            return doc
+    except FileNotFoundError as exc:
+        if optional:
+            return {}
+        raise ContractError(f"{label}: thiếu {Path(path).name}") from exc
+    except (OSError, ValueError, RecursionError) as exc:
+        raise ContractError(f"{label}: JSON hỏng hoặc có khoá trùng trong {Path(path).name}") from exc
+    raise ContractError(f"{label}: {Path(path).name} phải là object JSON")
+
+
+def _station_manifest():
+    from .contract import ContractError
+
+    doc = _read_contract(station_manifest_path(), "WS_BAD_MANIFEST")
+    legacy = doc.get("legacy_envs", [])
+    if (type(doc.get("version")) is not int or doc["version"] != 2
+            or doc.get("repo_key") != STATION_REPO_KEY or doc.get("station_env") != STATION_ENV
+            or doc.get("area_id") != "voice" or doc.get("station_kind") != "studio"
+            or not isinstance(doc.get("slots"), dict) or not doc["slots"]
+            or not isinstance(legacy, list)
+            or any(name not in ("VOICE_STATION", "OMNIVOICE_DIR") for name in legacy)):
+        raise ContractError("WS_BAD_MANIFEST: khai báo trạm giọng v2 không hợp lệ")
+    return doc
+
+
+def _select_station(doc, station, entity):
+    from .contract import ContractError
+
+    if station:
+        return _expand(station), "--station"
+    configured = env(STATION_ENV)
+    if configured:
+        return _expand(configured), STATION_ENV
     repo = repo_root()
+    if entity is not None:
+        cfg = _read_contract(Path(repo) / LOCAL_CONFIG, "WS_BAD_CONFIG", optional=True) if repo else {}
+        entities = cfg.get("entities")
+        path = entities.get(entity) if isinstance(entities, dict) else None
+        if not isinstance(path, str) or not Path(path).is_absolute():
+            raise ContractError(f"WS_ENTITY_UNKNOWN: không có đường tuyệt đối cho pháp nhân {entity!r}")
+        return _expand(path), LOCAL_CONFIG
+    for name in doc.get("legacy_envs", []):
+        value = env(name)
+        if value:
+            path = _expand(value)
+            if not os.path.isdir(path):
+                raise ContractError(f"WS_STALE_LEGACY_ENV: {name} trỏ tới thư mục không còn: {path}")
+            _note_once(name, f"Đang dùng biến cũ {name}. Chuyển sang {STATION_ENV}.")
+            return (os.path.dirname(path) if name == "OMNIVOICE_DIR" else path), name
     if repo:
-        cfg = local_config(repo)
-        sp = (cfg.get("station_path") or "").strip()
-        if sp and cfg.get("mode") != "separate" and not os.path.isabs(os.path.expanduser(sp)) \
-                and sp.replace("\\", "/").strip("/") in (WORKSPACE, LEGACY_WORKSPACE):
-            # Giá trị `init` embedded (bản cũ ghi `workspace`, bản mới `workspaces`) KHÔNG được tin theo
-            # chữ: đổi tên thư mục theo gợi ý không được làm mất trạm, và có cả hai thì phải theo luật chung.
+        cfg = _read_contract(Path(repo) / LOCAL_CONFIG, "WS_BAD_CONFIG", optional=True)
+        sp = cfg.get("station") or cfg.get("station_path") or ""
+        if not isinstance(sp, str):
+            raise ContractError("WS_BAD_CONFIG: đường trạm trong studio.local.json phải là chuỗi")
+        sp = os.path.expanduser(sp.strip())
+        if (cfg.get("mode") != "separate" and sp in (WORKSPACE, LEGACY_WORKSPACE)
+                and not _in_install_cache(repo)):
             return embedded_station(repo)
         if sp:
-            sp = os.path.expanduser(sp)
-            return (sp if os.path.isabs(sp) else os.path.abspath(os.path.join(repo, sp))), LOCAL_CONFIG
-    if repo and os.path.isdir(repo):
+            return os.path.abspath(os.path.join(repo, sp)), LOCAL_CONFIG
+    path = opcos_dir()
+    if path is not None:
+        return path, "opcos"
+    if repo and Path(repo, ".git").exists() and not _in_install_cache(repo):
         return embedded_station(repo)
     return None, UNSET
+
+
+def resolve_station(station=None, *, entity=None):
+    """Trả (gốc, nguồn) theo bảy bậc của Hợp đồng Trạm v2."""
+    path, source = _select_station(_station_manifest(), station or _station_override.get(), entity)
+    return (check_station_target(path), source) if path is not None else (None, UNSET)
 
 
 def station_dir():
@@ -537,14 +624,101 @@ def voices_dir():
     return _expand(v) if v else os.path.join(engine_dir(), "voices")
 
 
+def _slot_entry(entry, label):
+    from .contract import ContractError
+
+    if isinstance(entry, str):
+        path, legacy = entry, None
+    elif isinstance(entry, dict) and entry.keys() <= {"path", "legacy_env"}:
+        path, legacy = entry.get("path"), entry.get("legacy_env")
+    else:
+        path, legacy = None, None
+    if not isinstance(path, str) or (legacy is not None and (
+            not isinstance(legacy, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", legacy))):
+        raise ContractError(f"{label}: cấu hình slot không hợp lệ")
+    if ".." in path.split("/"):
+        raise ContractError(f"WS_SLOT_OUTSIDE_STATION: đường của slot chứa '..': {path}")
+    if (any(c in path for c in '\\:<>|?*"\x00\r\n')
+            or not all(part and not part.endswith((" ", ".")) for part in path.split("/"))):
+        raise ContractError(f"{label}: đường của slot phải là đường tương đối dùng dấu /")
+    return path, legacy
+
+
+def _slot_target(station, path, *, override=False):
+    from .contract import ContractError
+
+    base = Path(station).resolve() if station else None
+    candidate = Path(os.path.expanduser(path.replace("\\", "/")))
+    try:
+        target = (base / candidate if base else candidate).resolve()
+        if not override and (".." in candidate.parts or not target.is_relative_to(base)):
+            raise ContractError(f"WS_SLOT_OUTSIDE_STATION: đích slot nằm ngoài trạm: {target}")
+        for checked in (candidate, target):
+            if {"_confidential", "_private", "_transfer"}.intersection(part.casefold() for part in checked.parts):
+                raise ContractError(f"WS_SLOT_FORBIDDEN: đích slot thuộc vùng cấm: {target}")
+    except (OSError, RuntimeError, ValueError) as exc:
+        raise ContractError("WS_BAD_CONFIG: không kiểm được đường đích slot") from exc
+    return check_station_target(str(target))
+
+
+def _resolve_slot(key, *, legacy_key=None, music_root=False):
+    from .contract import ContractError, StationMissing
+
+    station = resolve_station()[0]
+    doc = _station_manifest()
+    info = _read_contract(Path(station) / STATION_FILE, "WS_BAD_STATION_JSON", optional=True) if station else {}
+    slots = info.get("slots", {})
+    if not isinstance(slots, dict):
+        raise ContractError("WS_BAD_STATION_JSON: slots phải là object")
+    entries = []
+    for source, label in ((slots, "WS_BAD_STATION_JSON"), (doc["slots"], "WS_BAD_MANIFEST")):
+        if key in source:
+            entries.append(_slot_entry(source[key], label))
+    if not entries:
+        raise StationMissing(f"WS_SLOT_MISSING: chưa khai slot {key}")
+
+    override = env(f"{STATION_ENV}__SLOT_{key.upper()}")
+    if not override:
+        for _, legacy in entries:
+            if legacy and (override := env(legacy)):
+                _note_once("slot:" + legacy, f"Đang dùng biến cũ {legacy}. "
+                           f"Chuyển sang {STATION_ENV}__SLOT_{key.upper()}.")
+                break
+    if override:
+        target = _slot_target(station, _expand(override), override=True)
+    elif station is None:
+        raise StationMissing(UNSET_HINT)
+    elif key not in slots and legacy_key and info.get(legacy_key):
+        if not isinstance(info[legacy_key], str):
+            raise ContractError(f"WS_BAD_STATION_JSON: {legacy_key} phải là chuỗi")
+        return _slot_target(station, info[legacy_key])
+    elif (key == "music" and not music_root and key not in slots
+          and not Path(station, MUSIC_DIRNAME).is_dir() and Path(station, "assets", "bgm").is_dir()):
+        target = _slot_target(station, "assets/bgm")
+    else:
+        target = _slot_target(station, entries[0][0])
+    return os.path.dirname(target) if music_root else target
+
+
+def resolve_slot(key):
+    """Đọc một ô dữ liệu đã có. Các hàm tính đích ghi dùng đường trước khi tạo thư mục."""
+    from .contract import StationMissing
+
+    accessors = {"music": bgm_dir, "out": work_dir, "profiles": profiles_dir}
+    target = accessors[key]() if key in accessors else _resolve_slot(key)
+    if not os.path.isdir(target):
+        raise StationMissing(f"WS_SLOT_MISSING: chưa có thư mục {target}")
+    return target
+
+
 def profiles_dir():
-    """Gốc `profiles/` của trạm kiểu mới: `station.json: profiles_dir` → <trạm>/profiles. Không kiểm tồn tại."""
-    return _from_station("profiles_dir", PROFILES_DIRNAME)
+    """Đích ô profiles, kể cả trước khi tạo cây profile."""
+    return _resolve_slot("profiles", legacy_key="profiles_dir")
 
 
 def music_dir():
-    """Gốc `music/` của trạm kiểu mới: `station.json: music_dir` → <trạm>/music."""
-    return _from_station("music_dir", MUSIC_DIRNAME)
+    """Gốc nhạc là thư mục cha của ô thư viện hoặc khoá `music_dir` của trạm cũ."""
+    return _resolve_slot("music", legacy_key="music_dir", music_root=True)
 
 
 def has_new_layout():
@@ -598,29 +772,13 @@ def profile_root(name):
 
 
 def bgm_dir():
-    """Thư viện nhạc nền: VOICE_BGM_DIR (tên cũ NEWS_BGM_DIR) → station.json: bgm_dir → trạm mới
-    <trạm>/music/library; trạm cũ chưa có `music/` mà có `assets/bgm` thì dùng `assets/bgm`."""
-    d = env("VOICE_BGM_DIR")
-    if d:
-        return _expand(d)
-    st = station_dir()
-    if station_info(st).get("bgm_dir"):
-        return _from_station("bgm_dir", "")
-    new = os.path.join(st, MUSIC_DIRNAME, "library")
-    old = os.path.join(st, "assets", "bgm")
-    if not os.path.isdir(os.path.join(st, MUSIC_DIRNAME)) and os.path.isdir(old):
-        return old
-    return new
+    """Đích ô music. VOICE_BGM_DIR nhận cả tên cũ NEWS_BGM_DIR; trạm cũ còn đọc assets/bgm."""
+    return _resolve_slot("music", legacy_key="bgm_dir")
 
 
 def work_dir():
-    """Thư mục làm việc/scratch: VOICE_STUDIO_WORK → $VOICE_STATION/out.
-
-    CỐ Ý nằm ở trạm, không bao giờ trong repo hay trong package đã cài: output ở đây là
-    audio giọng thật, một lệnh `git add` ẩu là đẩy nó lên public.
-    """
-    w = env("VOICE_STUDIO_WORK")
-    return _expand(w) if w else os.path.join(station_dir(), "out")
+    """Đích ô out cho thư mục làm việc và đầu ra tạm."""
+    return _resolve_slot("out", legacy_key="work_dir")
 
 
 def lab_dir(*parts):

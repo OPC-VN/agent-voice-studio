@@ -4,6 +4,15 @@ Mới nhất trước. Mỗi mục là thứ **người dùng** thấy khác đi
 sử git. Số phiên bản ở đây, trong `pyproject.toml`, `voice_studio/__init__.py` và ba manifest
 plugin luôn cùng một số — `tests/test_version_sync.py` đỏ nếu lệch.
 
+## 0.8.0 — 2026-12-16
+
+- SPR-214 đưa Voice Studio lên Hợp đồng Trạm v2. `WS_AGENT_VOICE_STUDIO` chọn gốc trạm, bộ
+  phân giải OpcOS tra trạm theo bản đồ và bản cài trong cache yêu cầu trạm riêng.
+- `workspace.station.json` khai các ô dữ liệu, gồm kho giọng và thư viện nhạc nền. Biến
+  cũ vẫn đọc được kèm cảnh báo, với mã 2 khi đường của biến gốc cũ đã mất.
+- `voice-studio doctor` in nguồn và đường trạm, kể cả khi chỉ có `OPCOS_ROOT`. Bộ phân giải
+  OpcOS phải trả đúng một dòng đường tuyệt đối.
+
 ## 0.7.2 — 2026-12-15
 
 Bản cập nhật cách chọn trạm OpcOS, sửa tên profile trên macOS và bổ sung tệp khai trạm cho gói cài.

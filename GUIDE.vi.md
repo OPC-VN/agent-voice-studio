@@ -30,6 +30,8 @@ torch theo hệ điều hành → `pip install -e "<repo>[engine]"` (chỉ xư�
 `voice-studio doctor`. `init` hỏi đặt **trạm giọng** ở đâu — trong repo (`embedded`, mặc định) hay
 ngoài repo (`separate`); từng thư mục của trạm giải thích ở [`docs/WORKSPACE.md`](docs/WORKSPACE.md).
 Output mặc định nằm trong trạm, không bao giờ trong mã repo, để audio không có cơ hội lọt vào git.
+Lấy đường dẫn đầu ra bằng `python "<gốc plugin>/scripts/station_resolve.py" slot out`.
+Thay `out` bằng `profiles` để tra kho giọng hoặc `music` để tra thư viện nhạc nền.
 
 ## 2. Làm sạch — chỉ khi cần
 

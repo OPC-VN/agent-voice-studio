@@ -55,18 +55,20 @@ def test_voices_dir_from_voices_dir_env(voices):
 
 def test_voices_dir_from_station(tmp_path, monkeypatch):
     st = tmp_path / "station"
+    st.mkdir()
     monkeypatch.setenv("VOICE_STATION", str(st))
     assert profiles.voices_dir() == str(st / "omnivoice" / "voices")
 
 
 def test_voices_dir_from_legacy_engine_dir(tmp_path, monkeypatch):
     eng = tmp_path / "legacy" / "omnivoice"
+    eng.mkdir(parents=True)
     monkeypatch.setenv("OMNIVOICE_DIR", str(eng))
     assert profiles.voices_dir() == str(eng / "voices")
 
 
 def test_voices_dir_prefers_new_name(tmp_path, monkeypatch):
-    monkeypatch.setenv("VOICE_STATION", str(tmp_path / "new"))
+    monkeypatch.setenv("WS_AGENT_VOICE_STUDIO", str(tmp_path / "new"))
     monkeypatch.setenv("OMNIVOICE_DIR", str(tmp_path / "old" / "omnivoice"))
     assert profiles.voices_dir() == str(tmp_path / "new" / "omnivoice" / "voices")
 
