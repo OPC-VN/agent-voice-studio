@@ -83,10 +83,15 @@ git mà đường dẫn trong `.env` trỏ tới (ở `separate`: `~/.secret/voi
 → studio.local.json → bộ phân giải OpcOS → <repo>/workspaces/ trong checkout Git
 ```
 
-Biến `OMNIVOICE_DIR` cũ chỉ thư mục engine. Gốc trạm là thư mục cha. Khi biến cũ trỏ tới thư mục
-đã mất, lệnh báo `WS_STALE_LEGACY_ENV` (mã 2). `voice-studio doctor` in đường dẫn và nguồn trạm,
-kể cả khi chỉ đặt `OPCOS_ROOT`. Bản cài từ wheel hoặc cache plugin cần trạm ở một bậc cao hơn.
-Thiếu lựa chọn thì lệnh cần trạm báo `WS_STATION_UNSET` (mã 3).
+Biến `OMNIVOICE_DIR` cũ chỉ thư mục engine. Gốc trạm là thư mục cha. Khi đến bậc biến cũ và thư
+mục do biến đó chỉ tới đã mất, `voice-studio` dừng với `WS_STALE_LEGACY_ENV` (mã 2). Script
+`scripts/station_resolve.py` chỉ báo lỗi này khi OpcOS tìm được thư mục trạm thay thế đã tồn
+tại. Trong các trường hợp còn lại, script cảnh báo và vẫn chọn đường dẫn cũ. Để xử lý, đặt
+`WS_AGENT_VOICE_STUDIO` tới trạm còn dùng hoặc gỡ biến cũ để tiếp tục tìm trạm theo thứ tự trên.
+
+`voice-studio doctor` in đường dẫn và nguồn trạm, kể cả khi chỉ đặt `OPCOS_ROOT`. Bản cài từ
+wheel hoặc cache plugin cần trạm ở một bậc cao hơn. Thiếu lựa chọn thì lệnh cần trạm báo
+`WS_STATION_UNSET` (mã 3).
 
 ### Tra đường dẫn theo ô dữ liệu
 
