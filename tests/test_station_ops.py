@@ -341,7 +341,7 @@ def test_migrate_to_separate_moves_workspace_and_env(
     if env_present:
         assert hashlib.sha256(moved_env.read_bytes()).hexdigest() == env_digest
     local = json.loads(local_path.read_text(encoding="utf-8"))
-    assert local == {**local_before, "mode": "separate", "station_path": str(target),
+    assert local == {**local_before, "mode": "separate", "station": str(target), "station_path": str(target),
                      "secrets": station.SECRET_STORE}
     assert res["mode"] == "separate"
     assert os.path.normcase(res["station"]) == os.path.normcase(str(target))
@@ -663,7 +663,7 @@ def by_name(checks):
 
 
 def test_doctor_red_on_two_sources(embedded_repo, tmp_path, monkeypatch):
-    monkeypatch.setenv("VOICE_STATION", str(tmp_path / "ngoai"))
+    monkeypatch.setenv("WS_AGENT_VOICE_STUDIO", str(tmp_path / "ngoai"))
     c = by_name(doctor.run_checks())
     assert c["two-sources"]["level"] == "error"
 
@@ -701,6 +701,7 @@ def test_doctor_red_when_workspace_is_tracked(embedded_repo):
 def test_doctor_warns_cloud_synced_repo(tmp_path, monkeypatch):
     r = tmp_path / "OneDrive - X" / "repo"
     (r / "workspaces").mkdir(parents=True)
+    (r / ".git").write_text("gitdir: fixture\n", encoding="utf-8")
     monkeypatch.setenv("VOICE_STUDIO_REPO", str(r))
     assert by_name(doctor.run_checks())["cloud-sync"]["level"] == "warn"
 
@@ -970,11 +971,11 @@ def test_init_explicit_station_does_not_validate_unused_marked_opcos_base(
     assert os.path.normcase(result["station"]) == os.path.normcase(str(explicit))
 
 
-def test_doctor_hints_init_when_opcos_station_unused(bare_repo, tmp_path, monkeypatch):
+def test_doctor_reports_opcos_station_in_use(bare_repo, tmp_path, monkeypatch):
     ws = opcos_ws(tmp_path, monkeypatch)
     c = by_name(doctor.run_checks())["opcos-station"]
-    assert c["level"] == "warn" and not c["ok"]
-    assert "init --mode separate --station" in c["hint"] and str(ws / STATION_REL) in c["hint"]
+    assert c["level"] == "ok" and c["ok"]
+    assert c["detail"] == str(ws / STATION_REL)
 
 
 @pytest.mark.parametrize("marked", [True, False])
@@ -1009,7 +1010,7 @@ def test_old_data_sentence_is_in_the_code_3_messages(tmp_path, monkeypatch, caps
     # trạm đã trỏ nhưng thư mục chưa có
     with pytest.raises(station.StationMissing, match="Có dữ liệu cũ"):
         station.export_personal(str(tmp_path / "chua-co"), str(tmp_path / "y.zip"))
-    monkeypatch.setenv("VOICE_STATION", str(tmp_path / "chua-co"))
+    monkeypatch.setenv("WS_AGENT_VOICE_STUDIO", str(tmp_path / "chua-co"))
     with pytest.raises(station.StationMissing, match="Có dữ liệu cũ"):
         station.backup(str(tmp_path / "z.zip"))
 
@@ -1020,7 +1021,7 @@ def test_doctor_silent_without_opcos_var(bare_repo):
 
 def test_doctor_silent_when_station_env_set(bare_repo, tmp_path, monkeypatch):
     opcos_ws(tmp_path, monkeypatch)
-    monkeypatch.setenv("VOICE_STATION", str(tmp_path / "chon"))
+    monkeypatch.setenv("WS_AGENT_VOICE_STUDIO", str(tmp_path / "chon"))
     assert "opcos-station" not in by_name(doctor.run_checks())
 
 
@@ -1055,6 +1056,7 @@ def test_doctor_warns_when_the_station_still_uses_the_singular_name(tmp_path, mo
     r = tmp_path / "repo"
     (r / "voice_studio").mkdir(parents=True)
     (r / "pyproject.toml").write_text("", encoding="utf-8")
+    (r / ".git").write_text("gitdir: fixture\n", encoding="utf-8")
     monkeypatch.setenv("VOICE_STUDIO_REPO", str(r))
     _singular_station(r)
     c = by_name(doctor.run_checks())["legacy-workspace"]

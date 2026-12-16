@@ -72,6 +72,7 @@ def test_bgm_is_wired_to_cli(tmp_path, capsys):
 
 
 def test_lab_work_lives_in_station_not_in_package(tmp_path, monkeypatch):
+    (tmp_path / "st").mkdir()
     monkeypatch.setenv("VOICE_STATION", str(tmp_path / "st"))
     assert _env.work_dir() == str(tmp_path / "st" / "out")
     assert _env.lab_dir("x", "a.json") == str(tmp_path / "st" / "out" / "lab" / "x" / "a.json")

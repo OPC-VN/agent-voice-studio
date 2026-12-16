@@ -94,7 +94,7 @@ def test_speak_bad_args_still_emit_json(capsys):
 
 
 def test_speak_missing_station_is_3(tmp_path, monkeypatch, fake_engine, capsys):
-    monkeypatch.setenv("VOICE_STATION", str(tmp_path / "khong-ton-tai"))
+    monkeypatch.setenv("WS_AGENT_VOICE_STUDIO", str(tmp_path / "khong-ton-tai"))
     rc, stdout, _ = run(capsys, "speak", "--text", "x", "--profile", "demo",
                         "--out", str(tmp_path / "a.wav"), "--json")
     assert rc == 3
@@ -244,10 +244,12 @@ def test_process_speak_exit_0_and_json_is_last_stdout_line(station, tmp_path):
 
 
 def test_process_speak_exit_3_without_station(tmp_path):
+    env = _subprocess_env(tmp_path, tmp_path / "khong-co-tram")
+    env["WS_AGENT_VOICE_STUDIO"] = env.pop("VOICE_STATION")
     r = subprocess.run([sys.executable, "-m", "voice_studio", "speak", "--text", "x",
                         "--profile", "demo", "--out", str(tmp_path / "p.wav"), "--json"],
                        capture_output=True, text=True, encoding="utf-8",
-                       env=_subprocess_env(tmp_path, tmp_path / "khong-co-tram"), timeout=120)
+                       env=env, timeout=120)
     assert r.returncode == 3
     assert json.loads(r.stdout.strip().splitlines()[-1])["code"] == 3
 
