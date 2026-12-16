@@ -297,10 +297,10 @@ def test_station_flag_is_separate_without_asking(repo, tmp_path):
     assert os.path.normcase(local["station_path"]) == os.path.normcase(str(st))
 
 
-@pytest.mark.parametrize("var", ["VOICE_STATION", "OMNIVOICE_DIR"])
+@pytest.mark.parametrize("var", ["VOICE_STATION", _env.STATION_ENV])
 def test_env_station_forces_separate_even_with_yes(var, repo, tmp_path, monkeypatch):
     st = tmp_path / "old-station"
-    monkeypatch.setenv(var, str(st / "omnivoice") if var == "OMNIVOICE_DIR" else str(st))
+    monkeypatch.setenv(var, str(st))
     res = station.do_init(yes=True, ask=never_ask)
     assert res["mode"] == "separate" and var in res["reason"]
     assert os.path.normcase(res["station"]) == os.path.normcase(str(st))
@@ -406,11 +406,11 @@ def test_no_home_directory_station_is_mentioned_anywhere():
 def test_dry_run_writes_nothing(repo, tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("OMNIVOICE_DIR", str(tmp_path / "live" / "omnivoice"))
     before = snapshot(tmp_path)
-    rc = cli.main(["init", "--dry-run", "--json"])
+    rc = cli.main(["init", "--yes", "--dry-run", "--json"])
     out, _ = capsys.readouterr()
     res = last_json(out)
     assert rc == 0 and res["ok"] and res["dry_run"] is True
-    assert res["mode"] == "separate" and "OMNIVOICE_DIR" in res["reason"]
+    assert res["mode"] == "embedded" and res["station"] == str(repo / "workspaces")
     assert snapshot(tmp_path) == before
 
 

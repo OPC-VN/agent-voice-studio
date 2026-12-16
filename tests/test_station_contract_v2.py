@@ -1,3 +1,5 @@
+import hashlib
+import io
 import json
 import os
 import shutil
@@ -8,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from conftest import STATION_REL, last_json
-from voice_studio import _env, cli, doctor
+from voice_studio import _env, cli, doctor, worker
 from voice_studio.contract import ContractError, StationMissing
 
 
@@ -30,6 +32,199 @@ def checkout(tmp_path, monkeypatch):
     return repo
 
 
+@pytest.fixture
+def engine_override(tmp_path, monkeypatch):
+    engine = tmp_path / "old-station" / "omnivoice"
+    engine.mkdir(parents=True)
+    monkeypatch.setenv("OMNIVOICE_DIR", str(engine))
+    return engine
+
+
+def test_engine_variable_station_parity(checkout, engine_override):
+    resolver = checkout / "scripts" / RESOLVER.name
+    resolver.parent.mkdir()
+    shutil.copyfile(RESOLVER, resolver)
+    shutil.copyfile(MANIFEST, checkout / MANIFEST.name)
+    slots = {"profiles": "profiles", "music": "music/library", "out": "out"}
+    for base in (checkout / "workspaces", engine_override):
+        for relative in slots.values():
+            (base / relative).mkdir(parents=True)
+    env = {key: value for key, value in os.environ.items()
+           if not key.startswith(("OPCOS_", "WS_"))}
+    env["PYTHONIOENCODING"] = "utf-8"
+
+    def resolve(*args):
+        result = subprocess.run(
+            [sys.executable, "-B", str(resolver), *args], cwd=checkout, env=env,
+            capture_output=True, encoding="utf-8", timeout=30,
+        )
+        assert result.returncode == 0, result.stderr
+        assert len(result.stdout.splitlines()) == 1
+        return Path(result.stdout.strip())
+
+    root = resolve("root")
+    actual_slots = {slot: resolve("slot", slot) for slot in slots}
+    assert (root, actual_slots) == (
+        Path(_env.resolve_station()[0]),
+        {slot: checkout / "workspaces" / relative for slot, relative in slots.items()},
+    )
+    assert root == checkout / "workspaces"
+
+
+@pytest.mark.parametrize("source", [None, "VOICE_STATION", _env.STATION_ENV, "--station"])
+def test_engine_override_respects_station_source(checkout, engine_override, source, monkeypatch):
+    station = checkout / "workspaces"
+    station.mkdir()
+    if source and source != "--station":
+        monkeypatch.setenv(source, str(station))
+    with _env.station_override(station if source == "--station" else None):
+        assert Path(_env.engine_dir()) == (station / "omnivoice" if source else engine_override)
+
+
+def test_engine_override_yields_to_selected_entity(checkout, engine_override):
+    station = checkout / "entity-station"
+    station.mkdir()
+    dump(checkout / "studio.local.json", {"entities": {"fixture": str(station)}})
+    dump(station / "station.json", {"engine_dir": "custom-engine"})
+    assert Path(_env.engine_dir(entity="fixture")) == station / "custom-engine"
+
+
+def test_worker_engine_flag_sets_engine_without_selecting_station(checkout, engine_override, monkeypatch, capsys):
+    monkeypatch.delenv("OMNIVOICE_DIR")
+    monkeypatch.setattr(worker, "handle_request", lambda req, state: {
+        "engine": _env.engine_dir(), "station": _env.station_dir(), "quit": True,
+    })
+    monkeypatch.setattr(worker, "unload_all", lambda *args, **kwargs: None)
+    monkeypatch.setattr(worker.engine, "apply_offline_env", lambda: None)
+    monkeypatch.setattr(sys, "stdin", io.StringIO("{}\n"))
+    assert worker.main(["--omnivoice-dir", str(engine_override)]) == 0
+    result = last_json(capsys.readouterr().out)
+    assert result == {"engine": str(engine_override), "station": str(checkout / "workspaces"), "quit": True}
+
+
+def test_engine_reminder_once_on_normal_command(checkout, engine_override, capsys):
+    (checkout / "workspaces" / "profiles").mkdir(parents=True)
+    assert cli.main(["profiles", "list", "--json"]) == 0
+    assert cli.main(["profiles", "list", "--json"]) == 0
+    out, err = capsys.readouterr()
+    assert err.splitlines().count(f"WS_AGENT_VOICE_STUDIO={engine_override.parent}") == 1
+    assert "OMNIVOICE_DIR" in err and "engine" in err and "không chọn trạm" in err
+    assert "OMNIVOICE_DIR" not in out
+
+
+@pytest.mark.parametrize("source", ["VOICE_STATION", _env.STATION_ENV, "--station"])
+def test_selected_station_suppresses_engine_reminder(checkout, engine_override, source, monkeypatch, capsys):
+    args = ["doctor", "--json"]
+    if source == "--station":
+        args.append(f"--station={checkout}")
+    else:
+        monkeypatch.setenv(source, str(checkout))
+    monkeypatch.setattr(doctor, "engine_checks", lambda: [])
+    cli.main(args)
+    out, err = capsys.readouterr()
+    assert "env-name" not in last_json(out)["warnings"]
+    assert f"WS_AGENT_VOICE_STUDIO={engine_override.parent}" not in err
+
+
+def test_selected_entity_suppresses_engine_reminder(checkout, engine_override, capsys):
+    dump(checkout / "studio.local.json", {"entities": {"fixture": str(checkout)}})
+    assert _env.resolve_station(entity="fixture")[0] == str(checkout)
+    assert _env.engine_env_parent() == engine_override.parent
+    assert _env.engine_env_parent(entity="fixture") is None
+    _env.note_engine_env(entity="fixture")
+    assert capsys.readouterr().err == ""
+
+
+def test_engine_variable_not_a_second_station_in_doctor(checkout, engine_override, monkeypatch, capsys):
+    (checkout / "workspaces" / "profiles").mkdir(parents=True)
+    monkeypatch.setattr(doctor, "engine_checks", lambda: [])
+    assert cli.main(["doctor", "--json"]) == 0
+    out, err = capsys.readouterr()
+    checks = {check["name"]: check for check in last_json(out)["checks"]}
+    assert checks["two-sources"]["level"] == "ok"
+    assert checks["env-name"]["level"] == "warn"
+    assert "không chọn trạm" in checks["env-name"]["detail"]
+    assert f"WS_AGENT_VOICE_STUDIO={engine_override.parent}" in checks["env-name"]["hint"]
+    assert err.splitlines().count(f"WS_AGENT_VOICE_STUDIO={engine_override.parent}") == 1
+
+
+def test_init_stops_if_engine_parent_is_an_existing_station(checkout, engine_override, capsys):
+    marker = engine_override.parent / "station.json"
+    dump(marker, {"fixture": True})
+    before = set(checkout.parent.rglob("*"))
+    assert cli.main(["init", "--yes", "--json"]) == 2
+    out, err = capsys.readouterr()
+    assert f"WS_AGENT_VOICE_STUDIO={engine_override.parent}" in err
+    assert "WS_ENGINE_PARENT_STATION" in last_json(out)["error"]
+    assert set(checkout.parent.rglob("*")) == before
+    assert json.loads(marker.read_text(encoding="utf-8")) == {"fixture": True}
+
+
+@pytest.mark.parametrize("path_key", ["station", "station_path"])
+def test_init_reuses_recorded_engine_parent(checkout, engine_override, path_key, capsys):
+    station = engine_override.parent
+    dump(station / "station.json", {"fixture": True})
+    config = {path_key: str(station)}
+    if path_key == "station":
+        config["mode"] = "separate"
+    dump(checkout / "studio.local.json", config)
+    assert cli.main(["init", "--yes", "--existing", "--json"]) == 0
+    result = last_json(capsys.readouterr().out)
+    assert (result["mode"], result["station"]) == ("separate", str(station))
+    assert not (checkout / "workspaces").exists()
+
+
+def test_init_can_reuse_engine_parent_at_default_target(checkout, monkeypatch, capsys):
+    station = checkout / "workspaces"
+    engine = station / "omnivoice"
+    engine.mkdir(parents=True)
+    dump(station / "station.json", {})
+    monkeypatch.setenv("OMNIVOICE_DIR", str(engine))
+    assert cli.main(["init", "--yes", "--dry-run", "--json"]) == 0
+    assert last_json(capsys.readouterr().out)["station"] == str(station)
+
+
+def test_missing_engine_override_does_not_block_station_resolution(checkout, tmp_path, monkeypatch, capsys):
+    missing = tmp_path / "missing" / "omnivoice"
+    monkeypatch.setenv("OMNIVOICE_DIR", str(missing))
+    monkeypatch.setattr(doctor, "engine_checks", lambda: [])
+    assert _env.resolve_station() == (str(checkout / "workspaces"), "workspaces")
+    with pytest.raises(ContractError, match="WS_STALE_ENGINE_DIR") as exc:
+        _env.engine_dir()
+    assert "OMNIVOICE_DIR" in str(exc.value) and str(missing) in str(exc.value)
+
+    assert cli.main(["doctor", "--json"]) == 3
+    out, err = capsys.readouterr()
+    result = last_json(out)
+    assert result["station"] == str(checkout / "workspaces")
+    assert "WS_STALE_ENGINE_DIR" in result["errors"]
+    assert "WS_STALE_LEGACY_ENV" not in err
+    check = next(check for check in result["checks"] if check["name"] == "WS_STALE_ENGINE_DIR")
+    assert check["level"] == "error" and str(missing) in check["detail"] and "OMNIVOICE_DIR" in check["hint"]
+
+
+def test_packaged_and_checkout_manifests_declare_only_station_envs():
+    packaged = ROOT / "voice_studio" / "_data" / MANIFEST.name
+    data = MANIFEST.read_bytes()
+    assert packaged.read_bytes() == data
+    assert json.loads(data)["legacy_envs"] == ["VOICE_STATION"]
+
+
+def test_skill_resolver_matches_shared_template():
+    relative = Path("system/opcos-plugin/skills/create-repo/assets/station_resolve.py.tmpl")
+    for parent in ROOT.parents:
+        try:
+            raw = (parent / relative).read_bytes()
+        except OSError:
+            continue
+        break
+    else:
+        pytest.skip("shared station resolver template is unreadable")
+    assert hashlib.sha256(RESOLVER.read_bytes().replace(b"\r\n", b"\n")).digest() == hashlib.sha256(
+        raw.replace(b"\r\n", b"\n")
+    ).digest()
+
+
 def test_resolution_precedence(checkout, tmp_path, monkeypatch, fake_ws_resolver, capsys):
     first, preferred, entity, legacy, engine, local = (
         tmp_path / name for name in ("explicit", "preferred", "entity", "legacy", "engine", "local")
@@ -49,23 +244,20 @@ def test_resolution_precedence(checkout, tmp_path, monkeypatch, fake_ws_resolver
     assert _env.resolve_station(entity="fixture") == (str(entity), "studio.local.json")
     assert _env.resolve_station() == (str(legacy), "VOICE_STATION")
     monkeypatch.delenv("VOICE_STATION")
-    assert _env.resolve_station() == (str(engine.parent), "OMNIVOICE_DIR")
-    assert "VOICE_STATION" in capsys.readouterr().err
-    monkeypatch.delenv("OMNIVOICE_DIR")
     assert _env.resolve_station() == (str(local), "studio.local.json")
+    assert "VOICE_STATION" in capsys.readouterr().err
     config.unlink()
     assert _env.resolve_station() == (str(tmp_path / "workspaces" / STATION_REL), "opcos")
     monkeypatch.delenv("OPCOS_ROOT")
     assert _env.resolve_station() == (str(checkout / "workspaces"), "workspaces")
 
 
-@pytest.mark.parametrize("var", ["VOICE_STATION", "OMNIVOICE_DIR"])
-def test_stale_legacy_exits_two(tmp_path, monkeypatch, capsys, var):
-    monkeypatch.setenv(var, str(tmp_path / "missing"))
+def test_stale_legacy_exits_two(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("VOICE_STATION", str(tmp_path / "missing"))
     assert cli.main(["doctor", "--json"]) == 2
     out, err = capsys.readouterr()
     assert "WS_STALE_LEGACY_ENV" in last_json(out)["error"]
-    assert var in err
+    assert "VOICE_STATION" in err
 
 
 @pytest.mark.parametrize("cache", [

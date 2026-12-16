@@ -6,7 +6,7 @@ import types
 
 import pytest
 
-from voice_studio import profiles
+from voice_studio import _env, profiles
 
 
 def _make_voices(root, names):
@@ -60,16 +60,18 @@ def test_voices_dir_from_station(tmp_path, monkeypatch):
     assert profiles.voices_dir() == str(st / "omnivoice" / "voices")
 
 
-def test_voices_dir_from_legacy_engine_dir(tmp_path, monkeypatch):
+def test_legacy_voices_dir_from_engine_override_without_a_station(tmp_path, monkeypatch):
     eng = tmp_path / "legacy" / "omnivoice"
     eng.mkdir(parents=True)
     monkeypatch.setenv("OMNIVOICE_DIR", str(eng))
+    assert _env.resolve_station()[0] is None
     assert profiles.voices_dir() == str(eng / "voices")
 
 
 def test_voices_dir_prefers_new_name(tmp_path, monkeypatch):
     monkeypatch.setenv("WS_AGENT_VOICE_STUDIO", str(tmp_path / "new"))
     monkeypatch.setenv("OMNIVOICE_DIR", str(tmp_path / "old" / "omnivoice"))
+    assert _env.resolve_station() == (str(tmp_path / "new"), _env.STATION_ENV)
     assert profiles.voices_dir() == str(tmp_path / "new" / "omnivoice" / "voices")
 
 

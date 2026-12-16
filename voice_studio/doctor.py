@@ -3,7 +3,7 @@
     voice-studio doctor            # bảng người đọc (stderr) + tóm tắt
     voice-studio doctor --json     # một dòng JSON cuối stdout cho bên gọi (marketing, trạm video)
 
-Kiểm: python · trạm (`VOICE_STATION`, tên cũ `OMNIVOICE_DIR` bị nhắc đổi) · `station.json` ·
+Kiểm: python · trạm · `station.json` · `OMNIVOICE_DIR` (chỉ trỏ thư mục engine) ·
 hai chế độ cài (F17: ĐỎ khi vừa có <repo>/workspaces/ vừa có trạm ngoài; embedded: workspaces/.env
 không bị git theo dõi, repo không nằm trong thư mục đồng bộ đám mây, quyền .env) · kho giọng + profile
 mặc định · thư viện nhạc nền (json + `<style>.mp3` của từng style khai) · ffmpeg · torch + thiết bị · engine `omnivoice` · weights đã có
@@ -151,7 +151,7 @@ def station_checks(st):
                                 "(đóng chương trình đang dùng trạm trước; không tự dời)")))
     if os.path.isdir(ws):
         others = []
-        for name in (_env.STATION_ENV, "VOICE_STATION", "OMNIVOICE_DIR"):
+        for name in (_env.STATION_ENV, "VOICE_STATION"):
             if _env.env(name):
                 others.append(name)
         if local.get("mode") == "separate":
@@ -231,26 +231,35 @@ def run_checks():
     if oc:
         checks.append(oc)
     checks.append(_check("old-data", True, _env.OLD_DATA_HINT))
-    if _env.env("OMNIVOICE_DIR") and not _env.env("VOICE_STATION"):
-        checks.append(_check("env-name", False, "OMNIVOICE_DIR", level="warn",
-                             hint="tên biến cũ — đặt VOICE_STATION=<gốc trạm> (OMNIVOICE_DIR vẫn đọc được)"))
+    engine_parent = _env.engine_env_parent()
+    if engine_parent is not None:
+        checks.append(_check("env-name", False, _env.ENGINE_ENV_NOTICE, level="warn",
+                             hint=f"Để giữ trạm cũ, đặt {_env.STATION_ENV}={engine_parent}"))
     old_bgm = [n for n in ("NEWS_BGM", "NEWS_BGM_VOL", "NEWS_BGM_DIR") if os.environ.get(n)]
     if old_bgm:
         checks.append(_check("env-name-bgm", False, ", ".join(old_bgm), level="warn",
                              hint="tên biến cũ — đổi sang VOICE_BGM, VOICE_BGM_VOL, VOICE_BGM_DIR"))
 
     checks.append(samples_check())
-    if st is not None:
+    bad_engine = False
+    try:
+        _env._engine_override(st_src)
+    except contract.ContractError as exc:
+        bad_engine = True
+        checks.append(_check(_env.STALE_ENGINE_ENV, False, str(exc), hint=_env.STALE_ENGINE_HINT))
+    if st is not None and not bad_engine:
         venv = _env.engine_venv()
         wp = win_path_check(venv)
         if wp:
             checks.append(wp)
         checks.append(runtime_check(venv))
     invalid_station = any(c["name"] == "station-json" and c["level"] == "error" for c in checks)
-    if st is None or invalid_station:
+    if st is None or invalid_station or bad_engine:
         why = "chưa có trạm — kiểm lại sau khi đặt trạm"
         if invalid_station:
             why = "station.json hỏng — kiểm lại sau khi sửa cấu hình"
+        elif bad_engine:
+            why = f"kiểm lại sau khi sửa {_env.ENGINE_ENV}"
         checks += [_not_checked(n, why) for n in ("voices", "default-profile", "bgm-library")]
         return checks + engine_checks()
 
@@ -303,8 +312,7 @@ def layout_checks(st, profiles):
 def env_layout_checks(st):
     """Biến môi trường còn ghim đường kiểu cũ trong khi trạm đã là kiểu mới."""
     out = []
-    want = {"OMNIVOICE_DIR": None,
-            "VOICE_STUDIO_WORK": os.path.join(st, "out"),
+    want = {"VOICE_STUDIO_WORK": os.path.join(st, "out"),
             "VOICE_BGM_DIR": os.path.join(st, "music", "library"),
             "VOICES_DIR": None}
     for name, ok_path in want.items():
@@ -477,6 +485,9 @@ def engine_checks():
 def doctor(args):
     checks = run_checks()
     for c in checks:
+        if c["name"] == "env-name":
+            _env.note_engine_env()
+            continue
         mark = "[" + MARKS[c["level"]] + "]"
         line = f"{mark:<13} {c['name']:<16} {c['detail']}"
         if c["hint"]:
@@ -487,7 +498,7 @@ def doctor(args):
     unchecked = [c["name"] for c in checks if c["level"] == NOT_CHECKED]
     from . import profiles
     station = _env.resolve_station()[0]
-    inspect_profiles = station and "station-json" not in errors
+    inspect_profiles = station and not {"station-json", _env.STALE_ENGINE_ENV}.intersection(errors)
     result = {"voice_studio": API_VERSION, "version": __version__, "station": station,
               "profiles_dir": profiles.profiles_dir() if inspect_profiles else None,
               "voices_dir": profiles._legacy_dir() if inspect_profiles else None,
@@ -521,6 +532,7 @@ def main(argv=None):
         return code
     try:
         with _env.station_override(args.station):
+            _env.note_engine_env()
             result = doctor(args)
     except _DoctorFailed as e:
         if args.json:

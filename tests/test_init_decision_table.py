@@ -26,7 +26,7 @@ from collections import namedtuple
 import pytest
 
 from conftest import STATION_REL
-from voice_studio import cli, station
+from voice_studio import _env, cli, station
 from voice_studio.contract import ContractError
 
 
@@ -411,7 +411,7 @@ def test_using_an_already_marked_opcos_station_prints_nothing(world, monkeypatch
 
 # ── thứ tự ưu tiên: --station và biến trạm RIÊNG thắng OPCOS_WORKSPACES ──────
 
-OWN_VARS = ("VOICE_STATION", "OMNIVOICE_DIR")
+OWN_VARS = ("VOICE_STATION", _env.STATION_ENV)
 OWN_CALLS = {
     "yes": (dict(yes=True), None, True, 0),
     "non-interactive": (dict(non_interactive=True), None, True, 0),
@@ -425,10 +425,10 @@ OWN_CALLS = {
 @pytest.mark.parametrize("own", OWN_VARS)
 def test_own_station_variable_beats_opcos_workspaces_and_is_never_asked_about(own, var, call, world, tmp_path,
                                                                               monkeypatch):
-    """A station-specific variable (VOICE_STATION · OMNIVOICE_DIR) ⇒ separate tại trạm đó, 0 câu, không tạo workspaces/."""
+    """Biến chỉ trạm (VOICE_STATION hoặc WS_AGENT_VOICE_STUDIO) ⇒ dùng trạm đó, không hỏi."""
     world("marked", var)
     st = tmp_path / "tram-rieng"
-    monkeypatch.setenv(own, str(st / "omnivoice") if own == "OMNIVOICE_DIR" else str(st))
+    monkeypatch.setenv(own, str(st))
     kwargs, build, tty, _n = OWN_CALLS[call]
     monkeypatch.setattr(station, "_stdin_is_tty", lambda: tty)
     monkeypatch.setattr(builtins, "input", _boom)

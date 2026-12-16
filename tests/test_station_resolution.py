@@ -64,11 +64,11 @@ def test_tier1_voice_station_beats_everything(repo, tmp_path, monkeypatch):
     assert same(st, tmp_path / "st") and src == "VOICE_STATION"
 
 
-def test_tier2_legacy_engine_dir_gives_its_parent(repo, tmp_path, monkeypatch):
+def test_legacy_engine_dir_leaves_station_at_the_checkout_default(repo, tmp_path, monkeypatch):
     (tmp_path / "old" / "omnivoice").mkdir(parents=True)
     monkeypatch.setenv("OMNIVOICE_DIR", str(tmp_path / "old" / "omnivoice"))
     st, src = _env.resolve_station()
-    assert same(st, tmp_path / "old") and src == "OMNIVOICE_DIR"
+    assert same(st, new_dir(repo)) and src == "workspaces"
 
 
 def test_tier3_local_config_station_path(repo, tmp_path):
@@ -379,7 +379,8 @@ def test_init_explicit_environment_precedes_opcos(repo, tmp_path, monkeypatch):
 
     assert same(station.choose_mode(yes=True)[1], chosen)
     monkeypatch.delenv("VOICE_STATION")
-    assert same(station.choose_mode(yes=True)[1], engine.parent)
+    with pytest.raises(station.ContractError, match="WS_BAD_CONFIG"):
+        station.choose_mode(yes=True)
 
 
 def test_standalone_init_needs_no_manifest(repo, opcos_manifest, capsys):

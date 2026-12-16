@@ -8,7 +8,7 @@ Biến hợp đồng (tên mới trước, tên cũ đọc được để tươn
 
     WS_AGENT_VOICE_STUDIO  gốc trạm giọng
     VOICE_STATION          tên cũ chỉ gốc trạm, đọc kèm cảnh báo
-    OMNIVOICE_DIR          tên cũ chỉ THƯ MỤC ENGINE; cha của nó mới là gốc trạm
+    OMNIVOICE_DIR          thư mục engine; gốc trạm được phân giải riêng
     VOICES_DIR         kho PHẲNG kiểu cũ              (mặc định <engine>/voices; chỉ còn để đọc/ghi trạm cũ)
     VOICE_BGM_DIR      thư viện nhạc nền              (mặc định $VOICE_STATION/music/library)
     VOICE_BGM          file nhạc nền cho lần ghép hiện tại (rỗng = không trộn)
@@ -25,7 +25,7 @@ MỘT phiên bản, kèm DeprecationWarning, rồi sẽ bị bỏ.
 
 Hai chế độ cài (F17) dùng chung MỘT thứ tự phân giải trạm — `resolve_station()`:
 
-    --station → WS_AGENT_VOICE_STUDIO → pháp nhân được chọn → VOICE_STATION / OMNIVOICE_DIR (cha)
+    --station → WS_AGENT_VOICE_STUDIO → pháp nhân được chọn → VOICE_STATION
     → studio.local.json → bộ phân giải OpcOS → workspaces/ của checkout Git
 
 `<repo>` là bản clone đã `pip install -e` (có `pyproject.toml` cạnh package); đặt
@@ -65,6 +65,10 @@ from pathlib import Path
 LOCAL_CONFIG = "studio.local.json"
 STATION_REPO_KEY = "agent-voice-studio"
 STATION_ENV = "WS_AGENT_VOICE_STUDIO"
+ENGINE_ENV = "OMNIVOICE_DIR"
+ENGINE_ENV_NOTICE = f"{ENGINE_ENV} chỉ còn trỏ thư mục engine, không chọn trạm."
+STALE_ENGINE_ENV = "WS_STALE_ENGINE_DIR"
+STALE_ENGINE_HINT = f"Sửa {ENGINE_ENV} thành thư mục engine hiện tại hoặc gỡ biến để dùng cấu hình trạm."
 _CACHE_PATHS = ("/.claude/plugins/cache/", "/.codex/plugins/",
                 "/.gemini/config/plugins/", "/site-packages/")
 _station_override = ContextVar("station_override", default=None)
@@ -88,11 +92,12 @@ _LEGACY = {
 # Các tên KHÔNG BAO GIỜ được đọc từ `<repo>/.env`, vì chúng quay ngược lại chính cái đã
 # quyết định có đọc `.env` hay không:
 #   VOICE_STUDIO_REPO — nói repo nằm đâu, mà `.env` nằm TRONG repo. Đọc là đệ quy vô hạn.
-#   WS_AGENT_VOICE_STUDIO, VOICE_STATION, OMNIVOICE_DIR — nói TRẠM NÀY nằm đâu. `.env` chỉ được nạp khi chế độ là
+#   WS_AGENT_VOICE_STUDIO, VOICE_STATION — nói TRẠM NÀY nằm đâu. `.env` chỉ được nạp khi chế độ là
 #     `embedded`, tức là trạm đã được chốt ở `<repo>/workspaces/`; để một dòng trong file đó
 #     trỏ trạm đi nơi khác là tự tạo ra đúng cái "hai nguồn sự thật" mà cả bộ cài này sinh
 #     ra để chặn. Trỏ trạm đi chỗ khác là việc của biến môi trường thật, hoặc của `migrate`.
-_NEVER_FROM_DOTENV = frozenset({"VOICE_STUDIO_REPO", STATION_ENV, "VOICE_STATION", "OMNIVOICE_DIR"})
+#   OMNIVOICE_DIR — thư mục engine, vẫn chỉ đọc từ môi trường thật.
+_NEVER_FROM_DOTENV = frozenset({"VOICE_STUDIO_REPO", STATION_ENV, "VOICE_STATION", ENGINE_ENV})
 
 
 _warned = set()
@@ -108,6 +113,23 @@ def _note_once(key, text):
     if key not in _warned:
         _warned.add(key)
         print(text, file=sys.stderr, flush=True)
+
+
+def engine_env_parent(station=None, *, entity=None):
+    """Cha của thư mục engine để gợi ý chuyển biến khi chưa chỉ rõ trạm."""
+    if entity is not None:
+        return None
+    value = env(ENGINE_ENV)
+    if value and not (station or _station_override.get() or env(STATION_ENV) or env("VOICE_STATION")):
+        return Path(_expand(value)).parent
+    return None
+
+
+def note_engine_env(station=None, *, entity=None):
+    parent = engine_env_parent(station, entity=entity)
+    if parent is not None:
+        _note_once("engine-env", f"[WARN] env-name {ENGINE_ENV_NOTICE} Để giữ trạm cũ, đặt:\n"
+                                 f"{STATION_ENV}={parent}")
 
 
 def _deprecated(old, new):
@@ -283,7 +305,7 @@ def opcos_dir():
 
     manifest = station_manifest_path()
     child_env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
-    for name in (STATION_ENV, "VOICE_STATION", "OMNIVOICE_DIR"):
+    for name in (STATION_ENV, "VOICE_STATION"):
         child_env.pop(name, None)
     try:
         result = subprocess.run(
@@ -396,7 +418,7 @@ def _station_manifest():
             or doc.get("area_id") != "voice" or doc.get("station_kind") != "studio"
             or not isinstance(doc.get("slots"), dict) or not doc["slots"]
             or not isinstance(legacy, list)
-            or any(name not in ("VOICE_STATION", "OMNIVOICE_DIR") for name in legacy)):
+            or any(name != "VOICE_STATION" for name in legacy)):
         raise ContractError("WS_BAD_MANIFEST: khai báo trạm giọng v2 không hợp lệ")
     return doc
 
@@ -424,7 +446,7 @@ def _select_station(doc, station, entity):
             if not os.path.isdir(path):
                 raise ContractError(f"WS_STALE_LEGACY_ENV: {name} trỏ tới thư mục không còn: {path}")
             _note_once(name, f"Đang dùng biến cũ {name}. Chuyển sang {STATION_ENV}.")
-            return (os.path.dirname(path) if name == "OMNIVOICE_DIR" else path), name
+            return path, name
     if repo:
         cfg = _read_contract(Path(repo) / LOCAL_CONFIG, "WS_BAD_CONFIG", optional=True)
         sp = cfg.get("station") or cfg.get("station_path") or ""
@@ -464,20 +486,38 @@ def station_info(station=None):
     return read_json(os.path.join(station or station_dir(), STATION_FILE))[0]
 
 
-def _from_station(key, default_rel):
-    st = station_dir()
-    rel = station_info(st).get(key) or default_rel
-    rel = os.path.expanduser(str(rel))
+def _engine_from_station(st, info):
+    rel = os.path.expanduser(str(info.get("engine_dir") or "omnivoice"))
     return rel if os.path.isabs(rel) else os.path.join(st, *rel.replace("\\", "/").split("/"))
 
 
-def engine_dir():
-    """Thư mục engine (venv + voices): OMNIVOICE_DIR nếu đó là nguồn trạm; không thì
-    `station.json: engine_dir` → <trạm>/omnivoice."""
-    st, src = resolve_station()
-    if src == "OMNIVOICE_DIR":
-        return _expand(env("OMNIVOICE_DIR"))
-    return _from_station("engine_dir", "omnivoice")
+def _engine_override(station_source, *, entity=None):
+    from .contract import ContractError
+
+    if entity is not None or station_source in ("--station", STATION_ENV, "VOICE_STATION"):
+        return None
+    value = env(ENGINE_ENV)
+    if not value:
+        return None
+    path = _expand(value)
+    if not os.path.isdir(path):
+        raise ContractError(f"{STALE_ENGINE_ENV}: {ENGINE_ENV} trỏ tới thư mục không tồn tại: {path}. "
+                            f"{STALE_ENGINE_HINT}")
+    return path
+
+
+def engine_dir(*, entity=None):
+    """Thư mục engine (venv + voices): OMNIVOICE_DIR khi trạm đến từ bậc tự tìm;
+    nếu đã chỉ rõ trạm thì dùng `station.json: engine_dir` → <trạm>/omnivoice."""
+    from .contract import StationMissing
+
+    st, source = resolve_station(entity=entity)
+    override = _engine_override(source, entity=entity)
+    if override is not None:
+        return override
+    if st is None:
+        raise StationMissing(UNSET_HINT)
+    return _engine_from_station(st, station_info(st))
 
 
 # ── runtime/ của OpcOS (hợp đồng runtime-resource-v1 + runtime-layout-v2) ──────────────────────
@@ -611,9 +651,7 @@ def engine_venv(st=None):
     if rt is not None and rt.is_dir():
         return rt
     if st:
-        rel = os.path.expanduser(str(info.get("engine_dir") or "omnivoice"))
-        eng = rel if os.path.isabs(rel) else os.path.join(st, *rel.replace("\\", "/").split("/"))
-        return Path(eng) / ".venv"
+        return Path(_engine_from_station(st, info)) / ".venv"
     return Path(engine_dir()) / ".venv"
 
 

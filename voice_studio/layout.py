@@ -738,7 +738,7 @@ def main(argv=None):
         if res["ledger"] is None:
             contract.log("[migrate-layout] trạm đã ở cây mới — không có gì để dời, không ghi sổ.")
         else:
-            contract.log(f"[migrate-layout] xong: {res['steps']} bước, sổ {res['ledger']}. Gỡ biến OMNIVOICE_DIR, "
+            contract.log(f"[migrate-layout] xong: {res['steps']} bước, sổ {res['ledger']}. Gỡ biến "
                          "VOICE_STUDIO_WORK, VOICE_BGM_DIR nếu máy còn đặt; kiểm: voice-studio doctor.")
         return {"action": "apply", "station": st, **res, **rep}
     return contract.run(fn, args, args.json)

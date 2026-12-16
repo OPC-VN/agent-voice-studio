@@ -4,6 +4,12 @@ Mới nhất trước. Mỗi mục là thứ **người dùng** thấy khác đi
 sử git. Số phiên bản ở đây, trong `pyproject.toml`, `voice_studio/__init__.py` và ba manifest
 plugin luôn cùng một số — `tests/test_version_sync.py` đỏ nếu lệch.
 
+## 0.8.2 — 2026-12-16
+
+- **Đổi hành vi (RQ-861).** Máy chỉ đặt `OMNIVOICE_DIR` nay tìm trạm ở các bậc sau. Để giữ
+  trạm cũ, đặt `WS_AGENT_VOICE_STUDIO=<cha của OMNIVOICE_DIR>`. CLI và skill dùng cùng gốc trạm
+  để tìm `profiles/`, `music/library/` và `out/`. `OMNIVOICE_DIR` chỉ còn trỏ thư mục engine.
+
 ## 0.8.1 — 2026-12-16
 
 - `AGENTS.md` nêu đúng thứ tự tìm trạm v2 như `docs/WORKSPACE.md`: `--station`, `WS_AGENT_VOICE_STUDIO`, pháp nhân, tên cũ `VOICE_STATION` hoặc `OMNIVOICE_DIR` (`voice-studio` lấy thư mục cha, `scripts/station_resolve.py` hiện lấy nguyên đường), `studio.local.json`, trạm OpcOS, rồi `<repo>/workspaces/`. Mã không đổi (RQ-851).

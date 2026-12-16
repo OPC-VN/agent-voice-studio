@@ -78,7 +78,7 @@ def test_lab_work_lives_in_station_not_in_package(tmp_path, monkeypatch):
     assert _env.lab_dir("x", "a.json") == str(tmp_path / "st" / "out" / "lab" / "x" / "a.json")
     monkeypatch.setenv("VOICE_STUDIO_WORK", str(tmp_path / "w"))
     assert _env.lab_dir("x") == str(tmp_path / "w" / "lab" / "x")
-    assert str(ROOT) not in _env.lab_dir("x")
+    assert not Path(_env.lab_dir("x")).is_relative_to(Path(_env.__file__).parent)
 
 
 # ── doctor ─────────────────────────────────────────────────────────────────────────────
@@ -97,15 +97,15 @@ def test_doctor_red_on_bare_machine(capsys, monkeypatch):
     assert "pip install" in err                     # có hướng dẫn cài phần còn thiếu
 
 
-def test_doctor_green_with_station_and_engine(station, fake_engine, capsys, monkeypatch, tmp_path):
+def test_doctor_green_with_station_and_engine(station, fake_engine, capsys, monkeypatch):
     (station / "omnivoice" / "voices" / "_default.txt").write_text("demo", encoding="utf-8")
     monkeypatch.setenv("OMNIVOICE_DIR", str(station / "omnivoice"))
     monkeypatch.delenv("VOICE_STATION")
-    rc, out, _ = run(capsys, "doctor", "--json")
+    rc, out, _ = run(capsys, "doctor", "--json", "--station", str(station))
     assert rc == 0
     res = last_json(out)
     assert res["errors"] == []
-    assert "env-name" in res["warnings"]            # tên biến cũ bị nhắc đổi
+    assert "env-name" not in res["warnings"]
     assert os.path.samefile(res["station"], station)
 
 
@@ -121,7 +121,7 @@ def test_venv_python_per_os(tmp_path):
 def test_clean_dir_resolution_order(tmp_path, monkeypatch):
     assert clean_voice.resolve_clean_dir() is None           # máy trần: không tự chọn thư mục nào ở home
     monkeypatch.setenv("OMNIVOICE_DIR", str(tmp_path / "old" / "omnivoice"))
-    assert clean_voice.resolve_clean_dir() == (tmp_path / "old" / "voice-clean").resolve()
+    assert clean_voice.resolve_clean_dir() is None
     monkeypatch.setenv("VOICE_STATION", str(tmp_path / "st"))
     assert clean_voice.resolve_clean_dir() == (tmp_path / "st" / "voice-clean").resolve()
     monkeypatch.setenv("VOICE_CLEAN_DIR", str(tmp_path / "vc"))

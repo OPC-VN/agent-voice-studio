@@ -6,7 +6,7 @@ chạy được trên máy chưa cài torch/engine. Tham số sau tên lệnh ch
 import importlib
 import sys
 
-from . import API_VERSION, __version__, contract
+from . import API_VERSION, __version__, _env, contract
 
 # tên lệnh -> (module, mô tả một dòng)
 COMMANDS = {
@@ -75,6 +75,8 @@ def _call(target, argv):
 def main(argv=None):
     _console_utf8()
     argv = list(sys.argv[1:] if argv is None else argv)
+    options = argv[:argv.index("--")] if "--" in argv else argv
+    _env.note_engine_env(station=any(arg == "--station" or arg.startswith("--station=") for arg in options))
     if not argv or argv[0] in ("-h", "--help", "help"):
         print(usage())
         return contract.OK

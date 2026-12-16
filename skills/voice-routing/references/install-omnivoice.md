@@ -119,7 +119,7 @@ echo 'export WS_AGENT_VOICE_STUDIO="<đường trạm>"' >> ~/.zshrc
 | Biến | Nghĩa | Mặc định |
 |---|---|---|
 | `WS_AGENT_VOICE_STUDIO` | gốc trạm giọng | theo thứ tự trong `docs/WORKSPACE.md` |
-| `OMNIVOICE_DIR` | **tên cũ** — trỏ thư mục engine (`<trạm>/omnivoice`); vẫn đọc được, `doctor` nhắc đổi | — |
+| `OMNIVOICE_DIR` | Thư mục engine khi trạm được tự tìm. Để giữ trạm cũ, đặt `WS_AGENT_VOICE_STUDIO=<cha của OMNIVOICE_DIR>` theo gợi ý của `doctor`. | — |
 | `VOICES_DIR` | kho PHẲNG kiểu cũ (trạm đã có `profiles/` không cần) | `<trạm>/omnivoice/voices` |
 | `VOICE_DEFAULT_PROFILE` | profile mặc định khi `station.json: default_profile` / `_default.txt` không chọn | — |
 | `OMNIVOICE_DEVICE` | ép thiết bị `cuda` / `mps` / `cpu` | tự chọn `cuda → mps → cpu` |
